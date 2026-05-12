@@ -22,15 +22,15 @@ a {
 }
 
 .btn-primary {
-  @apply inline-block bg-[#1a3a52] text-white px-6 py-3 rounded font-medium transition-colors hover:bg-[#0f2639];
+  @apply inline-block bg-[#1a3a52] text-white px-7 py-3 rounded-lg font-bold transition-all hover:bg-[#0f2639] shadow-md hover:shadow-lg;
 }
 
 .btn-secondary {
-  @apply inline-block bg-[#cc0000] text-white px-6 py-3 rounded font-medium transition-colors hover:bg-[#b30000];
+  @apply inline-block bg-[#cc0000] text-white px-7 py-3 rounded-lg font-bold transition-all hover:bg-[#b30000] shadow-md hover:shadow-lg;
 }
 
 .btn-outline {
-  @apply inline-block border-2 border-[#1a3a52] text-[#1a3a52] px-6 py-3 rounded font-medium transition-colors hover:bg-[#1a3a52] hover:text-white;
+  @apply inline-block border-2 border-[#1a3a52] text-[#1a3a52] px-7 py-3 rounded-lg font-bold transition-all hover:bg-[#1a3a52] hover:text-white;
 }
 
 h1 {
