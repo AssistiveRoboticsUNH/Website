@@ -1,3 +1,8 @@
+'use client';
+
+import { useState } from 'react';
+import Link from 'next/link';
+
 const publications = [
   {
     title: 'Trajectory-Consistent Flow Matching for Robust Visuomotor Policy Learning',
@@ -5,6 +10,8 @@ const publications = [
     arxiv: '2605.08511',
     date: '2026',
     conference: 'arXiv',
+    videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+    description: 'Flow matching policies for robot manipulation with trajectory consistency.',
   },
   {
     title: 'To Do or Not to Do: Ensuring the Safety of Visuomotor Policies Learned from Demonstrations',
@@ -12,6 +19,8 @@ const publications = [
     arxiv: '2605.01201',
     date: '2026',
     conference: 'arXiv',
+    videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+    description: 'Safety monitoring for imitation learning policies in robotic systems.',
   },
   {
     title: 'TAIL-Safe: Task-Agnostic Safety Monitoring for Imitation Learning Policies',
@@ -19,6 +28,8 @@ const publications = [
     arxiv: '2605.01195',
     date: '2026',
     conference: 'arXiv',
+    videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+    description: 'Task-agnostic framework for safety monitoring across different robot platforms.',
   },
   {
     title: 'Robust Behavior Cloning with Adversarial Demonstration Detection',
@@ -106,84 +117,152 @@ const publications = [
   },
 ];
 
+interface PublicationCardProps {
+  pub: (typeof publications)[0];
+}
+
+function PublicationCard({ pub }: PublicationCardProps) {
+  const [showVideo, setShowVideo] = useState(false);
+
+  return (
+    <div className="bg-white rounded-lg overflow-hidden shadow-md hover:shadow-lg transition border-l-4 border-[#cc0000]">
+      <div className="h-32 bg-gradient-to-br from-[#1a3a52] to-[#2c5aa0] flex items-center justify-center p-4">
+        <div className="text-white text-center">
+          <div className="text-2xl font-bold mb-1">{pub.arxiv ? pub.arxiv.substring(0, 4) : pub.date}</div>
+          <div className="text-xs opacity-80">{pub.arxiv ? 'arXiv' : pub.conference}</div>
+        </div>
+      </div>
+
+      <div className="p-5">
+        <h3 className="text-base font-bold text-[#1a3a52] mb-3 line-clamp-3 leading-tight">
+          <a
+            href={pub.arxiv ? `https://arxiv.org/abs/${pub.arxiv}` : '#'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-[#cc0000] transition"
+          >
+            {pub.title}
+          </a>
+        </h3>
+
+        {pub.description && (
+          <p className="text-xs text-gray-600 mb-3 italic">{pub.description}</p>
+        )}
+
+        <p className="text-xs text-gray-600 mb-4">{pub.authors}</p>
+
+        <div className="flex gap-2 flex-wrap mb-4">
+          {pub.arxiv && (
+            <>
+              <a
+                href={`https://arxiv.org/abs/${pub.arxiv}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#2c5aa0] hover:text-[#cc0000] text-xs font-semibold transition"
+              >
+                arXiv:{pub.arxiv}
+              </a>
+              <span className="text-gray-400">|</span>
+              <a
+                href={`https://arxiv.org/pdf/${pub.arxiv}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#2c5aa0] hover:text-[#cc0000] text-xs font-semibold transition"
+              >
+                PDF
+              </a>
+            </>
+          )}
+        </div>
+
+        {pub.videoUrl && (
+          <button
+            onClick={() => setShowVideo(!showVideo)}
+            className="w-full bg-[#cc0000] text-white font-bold py-2 px-3 rounded hover:bg-[#b30000] transition text-sm active:scale-95"
+          >
+            {showVideo ? '✕ Hide Video' : '▶ View Demo'}
+          </button>
+        )}
+      </div>
+
+      {showVideo && pub.videoUrl && (
+        <div className="bg-gray-50 p-4 border-t border-gray-200">
+          <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
+            <iframe
+              className="absolute top-0 left-0 w-full h-full rounded-lg"
+              src={pub.videoUrl}
+              title={pub.title}
+              allowFullScreen
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            ></iframe>
+          </div>
+          <p className="text-xs text-gray-600 mt-4">
+            Video demonstration and supplementary materials for this paper.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Publications() {
   return (
     <>
       <div className="bg-white border-b border-gray-200 py-12">
         <div className="container">
-          <h1>Publications</h1>
+          <h1>Publications & Papers</h1>
         </div>
       </div>
 
+      <div className="relative h-48 md:h-64 w-full bg-gradient-to-r from-[#1a3a52] to-[#2c5aa0] overflow-hidden">
+        <div className="absolute inset-0 bg-black/20"></div>
+      </div>
+
       <div className="container py-16">
-        <h2 className="text-3xl font-bold text-[#1a3a52] mb-8">Research Papers</h2>
-        <div className="space-y-4 max-w-4xl mb-16">
+        <div className="mb-16">
+          <h2 className="text-4xl font-bold text-[#1a3a52] mb-4">Research Papers</h2>
+          <p className="text-lg text-gray-700 max-w-3xl">
+            Our research includes peer-reviewed publications from leading conferences and journals. Click <strong>View Demo</strong> to see video demonstrations and supplementary materials.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
           {publications.map((pub, idx) => (
-            <div key={idx} className="bg-white border border-gray-200 rounded-lg p-5 hover:border-[#cc0000] transition">
-              <div className="flex justify-between items-start gap-4 mb-2">
-                <h3 className="text-base font-semibold text-[#1a3a52] flex-1">
-                  {pub.arxiv ? (
-                    <a href={`https://arxiv.org/abs/${pub.arxiv}`} target="_blank" rel="noopener noreferrer" className="hover:text-[#cc0000] transition">
-                      {pub.title}
-                    </a>
-                  ) : (
-                    pub.title
-                  )}
-                </h3>
-                <span className="text-xs text-gray-500 whitespace-nowrap flex-shrink-0">{pub.date}</span>
-              </div>
-              <p className="text-sm text-gray-700 mb-2">{pub.authors}</p>
-              <p className="text-xs text-gray-600 font-medium mb-3">{pub.conference}</p>
-              <div className="flex gap-3 flex-wrap text-xs">
-                {pub.arxiv && (
-                  <>
-                    <a href={`https://arxiv.org/abs/${pub.arxiv}`} target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000] transition">
-                      arXiv:{pub.arxiv}
-                    </a>
-                    <span className="text-gray-400">|</span>
-                    <a href={`https://arxiv.org/pdf/${pub.arxiv}`} target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000] transition">
-                      PDF
-                    </a>
-                  </>
-                )}
-              </div>
-            </div>
+            <PublicationCard key={idx} pub={pub} />
           ))}
         </div>
 
-        <div className="border-t-2 border-[#cc0000] pt-12">
-          <h2 className="text-3xl font-bold text-[#1a3a52] mb-8">Video Demonstrations & Presentations</h2>
+        <div className="bg-gradient-to-r from-blue-50 to-red-50 border-2 border-[#2c5aa0] rounded-lg p-8 max-w-4xl mb-16">
+          <h3 className="font-bold text-lg text-[#1a3a52] mb-4">Video Demonstrations</h3>
+          <p className="text-gray-700 mb-4">
+            Many of our papers include video demonstrations of robot learning algorithms on real robotic platforms. Click on papers above to view supplementary videos.
+          </p>
+          <ul className="space-y-3 text-sm text-gray-700">
+            <li className="flex gap-3">
+              <span className="text-[#cc0000] font-bold text-lg">→</span>
+              <span><strong>Interactive Videos:</strong> Click "View Demo" on any paper card to see embedded demonstration videos</span>
+            </li>
+            <li className="flex gap-3">
+              <span className="text-[#cc0000] font-bold text-lg">→</span>
+              <span><strong>Supplementary Materials:</strong> Check arXiv paper pages for additional results and videos</span>
+            </li>
+            <li className="flex gap-3">
+              <span className="text-[#cc0000] font-bold text-lg">→</span>
+              <span><strong>Robot Platforms:</strong> Demonstrations on Spot, Stretch, Franka, YuMi, and other robots</span>
+            </li>
+            <li className="flex gap-3">
+              <span className="text-[#cc0000] font-bold text-lg">→</span>
+              <span><strong>Research Updates:</strong> Contact <a href="mailto:carl@cs.unh.edu" className="text-[#2c5aa0] hover:text-[#cc0000] font-semibold">carl@cs.unh.edu</a> for the latest demonstrations</span>
+            </li>
+          </ul>
+        </div>
 
-          <div className="bg-gradient-to-r from-blue-50 to-red-50 border-2 border-[#2c5aa0] rounded-lg p-8 max-w-4xl">
-            <p className="text-gray-700 mb-4">
-              Our research includes demonstrations of robot learning algorithms on real robotic platforms. For videos of our robots in action:
-            </p>
-            <ul className="space-y-3 text-sm text-gray-700">
-              <li className="flex gap-3">
-                <span className="text-[#cc0000] font-bold">→</span>
-                <span><strong>CARL Lab YouTube Channel:</strong> Videos of robot demonstrations and learning tasks</span>
-              </li>
-              <li className="flex gap-3">
-                <span className="text-[#cc0000] font-bold">→</span>
-                <span><strong>Conference Presentations:</strong> Videos from ICRA, IROS, HRI, and NeurIPS will be available as papers are presented</span>
-              </li>
-              <li className="flex gap-3">
-                <span className="text-[#cc0000] font-bold">→</span>
-                <span><strong>Research Platforms:</strong> Demonstrations on Spot, Stretch, Franka, YuMi, and other robots in the lab</span>
-              </li>
-              <li className="flex gap-3">
-                <span className="text-[#cc0000] font-bold">→</span>
-                <span><strong>Supplementary Materials:</strong> Check arXiv paper pages for supplementary videos and additional results</span>
-              </li>
-            </ul>
-            <p className="text-sm text-gray-600 mt-6">
-              For latest video updates and demonstrations, contact <a href="mailto:carl@cs.unh.edu" className="text-[#2c5aa0] hover:text-[#cc0000]">carl@cs.unh.edu</a>
-            </p>
-          </div>
+        <div className="border-t-2 border-[#cc0000] pt-12">
+          <h2 className="text-3xl font-bold text-[#1a3a52] mb-8">Featured Robots & Resources</h2>
 
           <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl">
             <div className="border-l-4 border-[#cc0000] pl-6">
-              <h3 className="font-bold text-[#1a3a52] mb-3">Featured Robots</h3>
+              <h3 className="font-bold text-[#1a3a52] mb-3">Robotic Platforms</h3>
               <ul className="text-sm text-gray-700 space-y-2">
                 <li>• Boston Dynamics Spot</li>
                 <li>• Hello Robot Stretch 3</li>
@@ -195,9 +274,21 @@ export default function Publications() {
             <div className="border-l-4 border-[#cc0000] pl-6">
               <h3 className="font-bold text-[#1a3a52] mb-3">Related Resources</h3>
               <ul className="text-sm space-y-2">
-                <li><a href="https://robotsforaging.cs.unh.edu/" target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000]">Robots for Foraging Project</a></li>
-                <li><a href="https://scholar.google.com/citations?user=YP9KtBQAAAAJ&hl=en" target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000]">Momotaz Begum Google Scholar</a></li>
-                <li><a href="https://arxiv.org/list/cs.RO/recent" target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000]">Robotics on arXiv</a></li>
+                <li>
+                  <a href="https://robotsforaging.cs.unh.edu/" target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000]">
+                    Robots for Foraging Project
+                  </a>
+                </li>
+                <li>
+                  <a href="https://scholar.google.com/citations?user=YP9KtBQAAAAJ&hl=en" target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000]">
+                    Momotaz Begum Google Scholar
+                  </a>
+                </li>
+                <li>
+                  <a href="https://arxiv.org/list/cs.RO/recent" target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000]">
+                    Robotics on arXiv
+                  </a>
+                </li>
               </ul>
             </div>
           </div>

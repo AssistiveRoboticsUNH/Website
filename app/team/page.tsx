@@ -5,6 +5,13 @@ interface TeamMember {
   role: string;
   image: string;
   email?: string;
+  links?: {
+    website?: string;
+    linkedin?: string;
+    twitter?: string;
+    github?: string;
+    scholar?: string;
+  };
 }
 
 const principalInvestigators: TeamMember[] = [
@@ -13,6 +20,10 @@ const principalInvestigators: TeamMember[] = [
     role: 'Associate Professor, Principal Investigator',
     image: '/team/momotaz-begum-new.jpg',
     email: 'momotaz.begum@unh.edu',
+    links: {
+      scholar: 'https://scholar.google.com/citations?user=YP9KtBQAAAAJ&hl=en',
+      linkedin: 'https://www.linkedin.com/in/momotaz-begum/',
+    },
   },
 ];
 
@@ -80,11 +91,39 @@ export default function Team() {
                 <div className="p-6">
                   <h3 className="font-bold text-gray-900 text-lg mb-1">{member.name}</h3>
                   <p className="text-sm text-[#cc0000] font-semibold mb-4">{member.role}</p>
-                  {member.email && (
-                    <a href={`mailto:${member.email}`} className="inline-block text-[#2c5aa0] hover:text-[#cc0000] text-xs font-medium transition">
-                      {member.email}
-                    </a>
-                  )}
+                  <div className="flex flex-wrap gap-3 mb-4">
+                    {member.email && (
+                      <a href={`mailto:${member.email}`} className="inline-block text-[#2c5aa0] hover:text-[#cc0000] text-xs font-medium transition" title="Email">
+                        ✉️
+                      </a>
+                    )}
+                    {member.links?.scholar && (
+                      <a href={member.links.scholar} target="_blank" rel="noopener noreferrer" className="inline-block text-[#2c5aa0] hover:text-[#cc0000] text-xs font-medium transition" title="Google Scholar">
+                        📊
+                      </a>
+                    )}
+                    {member.links?.linkedin && (
+                      <a href={member.links.linkedin} target="_blank" rel="noopener noreferrer" className="inline-block text-[#2c5aa0] hover:text-[#cc0000] text-xs font-medium transition" title="LinkedIn">
+                        💼
+                      </a>
+                    )}
+                    {member.links?.website && (
+                      <a href={member.links.website} target="_blank" rel="noopener noreferrer" className="inline-block text-[#2c5aa0] hover:text-[#cc0000] text-xs font-medium transition" title="Website">
+                        🌐
+                      </a>
+                    )}
+                    {member.links?.twitter && (
+                      <a href={member.links.twitter} target="_blank" rel="noopener noreferrer" className="inline-block text-[#2c5aa0] hover:text-[#cc0000] text-xs font-medium transition" title="X/Twitter">
+                        𝕏
+                      </a>
+                    )}
+                    {member.links?.github && (
+                      <a href={member.links.github} target="_blank" rel="noopener noreferrer" className="inline-block text-[#2c5aa0] hover:text-[#cc0000] text-xs font-medium transition" title="GitHub">
+                        💻
+                      </a>
+                    )}
+                  </div>
+                  <p className="text-xs text-gray-600">{member.email}</p>
                 </div>
               </div>
             ))}
@@ -109,8 +148,30 @@ export default function Team() {
                   />
                 </div>
                 <div className="p-4">
-                  <h3 className="font-semibold text-gray-900 mb-1 text-sm">{member.name}</h3>
-                  <p className="text-xs text-gray-600">{member.role}</p>
+                  <h3 className="font-semibold text-gray-900 mb-2 text-sm">{member.name}</h3>
+                  <p className="text-xs text-gray-600 mb-3">{member.role}</p>
+                  <div className="flex gap-2">
+                    {member.email && (
+                      <a href={`mailto:${member.email}`} className="text-[#2c5aa0] hover:text-[#cc0000] text-sm transition" title="Email">
+                        ✉️
+                      </a>
+                    )}
+                    {member.links?.scholar && (
+                      <a href={member.links.scholar} target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000] text-sm transition" title="Google Scholar">
+                        📊
+                      </a>
+                    )}
+                    {member.links?.linkedin && (
+                      <a href={member.links.linkedin} target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000] text-sm transition" title="LinkedIn">
+                        💼
+                      </a>
+                    )}
+                    {member.links?.website && (
+                      <a href={member.links.website} target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000] text-sm transition" title="Website">
+                        🌐
+                      </a>
+                    )}
+                  </div>
                 </div>
               </div>
             ))}
