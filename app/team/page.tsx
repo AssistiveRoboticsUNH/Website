@@ -49,71 +49,162 @@ export default function Team() {
       </div>
 
       <div className="container py-16">
-        <h2 className="text-3xl font-bold mb-12">Principal Investigator</h2>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-16">
-          {principalInvestigators.map((member) => (
-            <div key={member.name} className="text-center">
-              <div className="relative w-full aspect-square mb-4 rounded-lg overflow-hidden bg-gray-100">
-                <Image
-                  src={member.image}
-                  alt={member.name}
-                  fill
-                  className="object-cover"
-                  unoptimized
-                />
+        <section className="mb-20">
+          <div className="mb-12">
+            <h2 className="text-4xl font-bold text-[#1a3a52] mb-4">Leadership</h2>
+            <p className="text-lg text-gray-700 max-w-2xl">Meet the principal investigator leading CARL Lab research.</p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-12 max-w-3xl">
+            {principalInvestigators.map((member) => (
+              <div key={member.name} className="bg-white rounded-lg shadow-lg overflow-hidden hover:shadow-xl transition">
+                <div className="relative w-full aspect-square bg-gray-100">
+                  <Image
+                    src={member.image}
+                    alt={member.name}
+                    fill
+                    className="object-cover"
+                    unoptimized
+                  />
+                </div>
+                <div className="p-6">
+                  <h3 className="font-bold text-gray-900 text-lg mb-1">{member.name}</h3>
+                  <p className="text-sm text-[#cc0000] font-semibold mb-4">{member.role}</p>
+                  {member.email && (
+                    <a href={`mailto:${member.email}`} className="inline-block text-[#2c5aa0] hover:text-[#cc0000] text-xs font-medium transition">
+                      {member.email}
+                    </a>
+                  )}
+                </div>
               </div>
-              <h3 className="font-bold text-gray-900 mb-1">{member.name}</h3>
-              <p className="text-sm text-gray-700 mb-3">{member.role}</p>
-              {member.email && (
-                <a href={`mailto:${member.email}`} className="text-blue-700 text-xs hover:underline">
-                  {member.email}
-                </a>
-              )}
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        </section>
 
-        <h2 className="text-3xl font-bold mb-12">Current Members</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6 mb-16">
-          {currentMembers.map((member) => (
-            <div key={member.name} className="text-center">
-              <div className="relative w-full aspect-square mb-3 rounded-lg overflow-hidden bg-gray-100">
-                <Image
-                  src={member.image}
-                  alt={member.name}
-                  fill
-                  className="object-cover"
-                  unoptimized
-                />
+        <section className="mb-20">
+          <div className="mb-12">
+            <h2 className="text-4xl font-bold text-[#1a3a52] mb-4">Current Team</h2>
+            <p className="text-lg text-gray-700 max-w-2xl">Graduate and undergraduate researchers working on cutting-edge robotics projects.</p>
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
+            {currentMembers.map((member) => (
+              <div key={member.name} className="bg-white rounded-lg shadow-md hover:shadow-lg transition overflow-hidden">
+                <div className="relative w-full aspect-square bg-gray-100">
+                  <Image
+                    src={member.image}
+                    alt={member.name}
+                    fill
+                    className="object-cover"
+                    unoptimized
+                  />
+                </div>
+                <div className="p-4">
+                  <h3 className="font-semibold text-gray-900 mb-1 text-sm">{member.name}</h3>
+                  <p className="text-xs text-gray-600">{member.role}</p>
+                </div>
               </div>
-              <h3 className="font-semibold text-gray-900 mb-1 text-sm">{member.name}</h3>
-              <p className="text-xs text-gray-700">{member.role}</p>
+            ))}
+          </div>
+        </section>
+
+        <section className="bg-gray-50 rounded-lg p-8 mb-16">
+          <h2 className="text-3xl font-bold text-[#1a3a52] mb-6">Collaborators</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div>
+              <h3 className="font-bold text-[#1a3a52] mb-3 flex items-center gap-2">
+                <span className="text-[#cc0000] text-xl">→</span>
+                Dain LaRoche
+              </h3>
+              <p className="text-sm text-gray-700">Professor, Kinesiology Department</p>
+              <p className="text-xs text-gray-600 mt-1">University of New Hampshire</p>
             </div>
-          ))}
-        </div>
+            <div>
+              <h3 className="font-bold text-[#1a3a52] mb-3 flex items-center gap-2">
+                <span className="text-[#cc0000] text-xl">→</span>
+                Sajay Arthanat
+              </h3>
+              <p className="text-sm text-gray-700">Professor, Occupational Therapy</p>
+              <p className="text-xs text-gray-600 mt-1">University of New Hampshire</p>
+            </div>
+            <div>
+              <h3 className="font-bold text-[#1a3a52] mb-3 flex items-center gap-2">
+                <span className="text-[#cc0000] text-xl">→</span>
+                Jing Wang
+              </h3>
+              <p className="text-sm text-gray-700">Professor, Nursing Department</p>
+              <p className="text-xs text-gray-600 mt-1">University of New Hampshire</p>
+            </div>
+          </div>
+        </section>
 
-        <div className="border-t border-gray-200 pt-12 max-w-3xl">
-          <h2>Collaborators</h2>
-          <ul className="text-gray-700 mb-6 space-y-2">
-            <li>• <strong>Dain LaRoche</strong> – Professor, Kinesiology, UNH</li>
-            <li>• <strong>Sajay Arthanat</strong> – Professor, Occupational Therapy, UNH</li>
-            <li>• <strong>Jing Wang</strong> – Professor, Nursing, UNH</li>
-          </ul>
+        <section className="border-t-2 border-[#cc0000] pt-12">
+          <h2 className="text-3xl font-bold text-[#1a3a52] mb-8">Lab Alumni</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-3xl">
+            <div>
+              <h3 className="font-semibold text-[#1a3a52] mb-4 text-lg">PhD Graduates</h3>
+              <ul className="space-y-3">
+                <li className="flex gap-3">
+                  <span className="text-[#cc0000] font-bold">→</span>
+                  <div>
+                    <p className="font-semibold text-gray-900 text-sm">Paul Gesel</p>
+                    <p className="text-xs text-gray-600">PhD 2023, PickNik Robotics</p>
+                  </div>
+                </li>
+                <li className="flex gap-3">
+                  <span className="text-[#cc0000] font-bold">→</span>
+                  <div>
+                    <p className="font-semibold text-gray-900 text-sm">Mostafa Hussein</p>
+                    <p className="text-xs text-gray-600">PhD 2022, Amazon Robotics</p>
+                  </div>
+                </li>
+                <li className="flex gap-3">
+                  <span className="text-[#cc0000] font-bold">→</span>
+                  <div>
+                    <p className="font-semibold text-gray-900 text-sm">Madison Clark-Turner</p>
+                    <p className="text-xs text-gray-600">PhD 2021, Charles River Analytics</p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="font-semibold text-[#1a3a52] mb-4 text-lg">Current PhD Students</h3>
+              <ul className="space-y-3">
+                <li className="flex gap-3">
+                  <span className="text-[#cc0000] font-bold">→</span>
+                  <div>
+                    <p className="font-semibold text-gray-900 text-sm">Ola Ghattas</p>
+                    <p className="text-xs text-gray-600">PhD Student</p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
 
-          <h3 className="text-xl font-bold mb-4">Lab Alumni</h3>
-          <ul className="text-gray-700 space-y-2">
-            <li>• <strong>Ola Ghattas</strong> – Ph.D. Student (Completed)</li>
-            <li>• <strong>Paul Gesel</strong> – PhD 2023, PickNik Robotics</li>
-            <li>• <strong>Mostafa Hussein</strong> – PhD 2022, Amazon Robotics</li>
-            <li>• <strong>Madison Clark-Turner</strong> – PhD 2021, Charles River Analytics</li>
-          </ul>
-
-          <h2 className="mt-12 mb-4">Contact</h2>
-          <p className="text-gray-700">
-            Kingsbury Hall S 108<br/>
-            Email: <a href="mailto:arl@cs.unh.edu" className="text-blue-700 hover:underline">arl@cs.unh.edu</a>
-          </p>
-        </div>
+        <section className="bg-white rounded-lg shadow-lg p-8 mt-16">
+          <h2 className="text-3xl font-bold text-[#1a3a52] mb-6">Contact CARL Lab</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+            <div>
+              <h3 className="font-semibold text-[#1a3a52] mb-4">Physical Address</h3>
+              <p className="text-gray-700">
+                Kingsbury Hall, Room S 108<br/>
+                Department of Computer Science<br/>
+                University of New Hampshire<br/>
+                Durham, NH 03824
+              </p>
+            </div>
+            <div>
+              <h3 className="font-semibold text-[#1a3a52] mb-4">Email</h3>
+              <p className="text-gray-700 mb-4">
+                General Inquiries:<br/>
+                <a href="mailto:carl@cs.unh.edu" className="text-[#2c5aa0] hover:text-[#cc0000] font-semibold">carl@cs.unh.edu</a>
+              </p>
+              <p className="text-gray-700">
+                PI Contact:<br/>
+                <a href="mailto:momotaz.begum@unh.edu" className="text-[#2c5aa0] hover:text-[#cc0000] font-semibold">momotaz.begum@unh.edu</a>
+              </p>
+            </div>
+          </div>
+        </section>
       </div>
     </>
   );
