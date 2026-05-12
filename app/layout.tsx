@@ -4,10 +4,9 @@ import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 
 export const metadata: Metadata = {
-  title: 'CARL - Cognitive Assistive Robotics Lab',
-  description: 'Designing innovative learning algorithms for robots in assistive applications at University of New Hampshire',
-  keywords: 'robotics, imitation learning, visuomotor policies, UNH, assistive robotics',
-  authors: [{ name: 'Sujosh Nag' }],
+  title: 'CARL Lab | University of New Hampshire',
+  description: 'Cognitive Assistive Robotics Lab - Research in imitation learning, visuomotor control, and safe robot policies',
+  keywords: 'robotics, imitation learning, visuomotor policy, robot control, assistive systems',
 };
 
 export default function RootLayout({
@@ -16,10 +15,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="bg-white text-gray-900">
+    <html lang="en" className="scroll-smooth">
+      <body className="bg-white text-gray-900 antialiased">
         <Navbar />
-        <main>{children}</main>
+        {children}
         <Footer />
       </body>
     </html>

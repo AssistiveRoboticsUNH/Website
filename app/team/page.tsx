@@ -1,6 +1,9 @@
+import Image from 'next/image';
+
 interface TeamMember {
   name: string;
   role: string;
+  image: string;
   email?: string;
 }
 
@@ -8,63 +11,63 @@ const teamMembers: TeamMember[] = [
   {
     name: 'Momotaz Begum',
     role: 'Principal Investigator',
+    image: '/team/momotaz-begum.jpg',
     email: 'momotaz.begum@unh.edu',
   },
   {
     name: 'Riad Ahmed',
     role: 'Doctoral Researcher',
+    image: '/team/riad-ahmed.jpg',
   },
   {
     name: 'Sujosh Nag',
     role: 'Doctoral Researcher',
+    image: '/team/sujosh-nag.jpg',
   },
   {
     name: 'Moniruzzaman Akash',
     role: 'Doctoral Researcher',
-  },
-  {
-    name: 'Mostafa Hussein',
-    role: 'Graduate Researcher',
+    image: '/team/monir-akash.jpg',
   },
 ];
 
 export default function Team() {
   return (
     <>
-      <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white py-20">
-        <div className="container-xl">
-          <h1 className="text-5xl font-bold mb-4">Our Team</h1>
-          <p className="text-xl text-gray-300">Dedicated researchers advancing robot learning</p>
+      <div className="bg-white border-b border-gray-200 py-12">
+        <div className="container">
+          <h1>Team</h1>
         </div>
       </div>
 
-      <div className="container-xl py-20">
-        <div className="text-center mb-12">
-          <h2 className="section-heading">Research Team</h2>
-          <p className="text-gray-600 text-lg">Led by Dr. Momotaz Begum</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-5xl mx-auto">
+      <div className="container py-16">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-16">
           {teamMembers.map((member) => (
-            <div key={member.name} className="bg-white border border-gray-200 rounded-lg p-6 hover:shadow-lg transition">
-              <div className="w-16 h-16 bg-gradient-to-br from-blue-400 to-blue-600 rounded-full mb-4"></div>
-              <h3 className="text-xl font-bold text-gray-900 mb-1">{member.name}</h3>
-              <p className="text-blue-600 font-medium mb-4">{member.role}</p>
+            <div key={member.name} className="text-center">
+              <div className="relative w-full aspect-square mb-4 rounded-lg overflow-hidden bg-gray-100">
+                <Image
+                  src={member.image}
+                  alt={member.name}
+                  fill
+                  className="object-cover"
+                  unoptimized
+                />
+              </div>
+              <h3 className="font-semibold text-gray-900 mb-1">{member.name}</h3>
+              <p className="text-sm text-gray-700 mb-2">{member.role}</p>
               {member.email && (
-                <p className="text-gray-600 text-sm">
-                  <a href={`mailto:${member.email}`} className="hover:text-blue-600">
-                    {member.email}
-                  </a>
-                </p>
+                <a href={`mailto:${member.email}`} className="text-blue-700 text-sm hover:underline">
+                  {member.email}
+                </a>
               )}
             </div>
           ))}
         </div>
 
-        <div className="mt-16 bg-gray-50 rounded-lg p-8 max-w-3xl mx-auto">
-          <h3 className="subsection-heading">Join Our Team</h3>
-          <p className="text-gray-700 mb-4">
-            We are always looking for passionate researchers and students interested in robotics, learning algorithms, and assistive systems. If you are interested in joining our lab, please contact us at <a href="mailto:arl@cs.unh.edu" className="text-blue-600 hover:text-blue-800">arl@cs.unh.edu</a>.
+        <div className="border-t border-gray-200 pt-12 max-w-3xl">
+          <h2>Open Positions</h2>
+          <p>
+            We are recruiting motivated researchers interested in robotics, learning algorithms, and assistive systems. Contact <a href="mailto:arl@cs.unh.edu" className="text-blue-700 hover:underline">arl@cs.unh.edu</a> for opportunities.
           </p>
         </div>
       </div>
