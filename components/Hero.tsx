@@ -4,7 +4,7 @@ import Image from 'next/image';
 export default function Hero() {
   return (
     <section className="relative bg-white overflow-hidden">
-      <div className="relative h-96 md:h-[500px] w-full">
+      <div className="relative h-96 md:h-[480px] w-full">
         <Image
           src="/lab-hero.jpg"
           alt="CARL Lab"
@@ -13,37 +13,49 @@ export default function Hero() {
           priority
           unoptimized
         />
-        <div className="absolute inset-0 bg-black/40"></div>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <div className="text-center text-white">
-            <h1 className="text-5xl md:text-6xl font-bold mb-4">CARL Lab</h1>
-            <p className="text-xl md:text-2xl max-w-2xl mx-auto">
-              Cognitive Assistive Robotics Lab
-            </p>
+        <div className="absolute inset-0 bg-gradient-to-r from-black/70 via-black/60 to-black/50"></div>
+        <div className="absolute inset-0 flex flex-col items-start justify-center">
+          <div className="container">
+            <div className="max-w-2xl">
+              <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-white mb-3">
+                Cognitive Assistive Robotics Lab
+              </h1>
+              <p className="text-lg md:text-xl text-gray-100 mb-8 leading-relaxed">
+                Advancing robot learning and perception for safe, seamless human-robot interaction in assistive applications.
+              </p>
+              <div className="flex gap-4">
+                <Link href="/projects" className="btn-secondary">
+                  Our Projects
+                </Link>
+                <Link href="/research" className="btn-outline">
+                  Research
+                </Link>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="container py-16">
-        <div className="max-w-3xl">
-          <h2 className="text-3xl font-bold mb-4">About Us</h2>
-          <p className="text-lg text-gray-700 mb-8">
-            We are a group of people interested in designing innovative learning and perception algorithms for robots to ensure seamless human-robot interactions in assistive applications.
+      <div className="container py-16 md:py-20">
+        <div className="max-w-3xl mb-12">
+          <h2 className="text-3xl font-bold text-[#1a3a52] mb-4">About the Lab</h2>
+          <p className="text-base text-gray-700 leading-relaxed">
+            CARL Lab develops learning and perception algorithms that enable robots to understand human tasks, learn from demonstrations, and execute complex manipulation and assistance behaviors. We focus on creating safe, robust systems for real-world assistive applications.
           </p>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div>
-              <h3 className="font-bold text-gray-900 mb-3">Learning Algorithms</h3>
-              <p className="text-sm text-gray-700">Developing methods for robots to learn from human demonstrations and video</p>
-            </div>
-            <div>
-              <h3 className="font-bold text-gray-900 mb-3">Assistive Applications</h3>
-              <p className="text-sm text-gray-700">Enabling human-robot collaboration for real-world assistance tasks</p>
-            </div>
-            <div>
-              <h3 className="font-bold text-gray-900 mb-3">Robotics Platforms</h3>
-              <p className="text-sm text-gray-700">Multi-platform research with Spot, Stretch, Franka, and more</p>
-            </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div className="border-l-4 border-[#cc0000] pl-6">
+            <h3 className="font-bold text-[#1a3a52] mb-2">Temporal Feature Learning</h3>
+            <p className="text-sm text-gray-700">Understanding relationships between spatial features across time from video demonstrations</p>
+          </div>
+          <div className="border-l-4 border-[#cc0000] pl-6">
+            <h3 className="font-bold text-[#1a3a52] mb-2">Policy Learning</h3>
+            <p className="text-sm text-gray-700">Learning high-level task policies from human demonstrations using hierarchical approaches</p>
+          </div>
+          <div className="border-l-4 border-[#cc0000] pl-6">
+            <h3 className="font-bold text-[#1a3a52] mb-2">Safe Deployment</h3>
+            <p className="text-sm text-gray-700">Ensuring learned policies operate safely with verification and monitoring frameworks</p>
           </div>
         </div>
       </div>

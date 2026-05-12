@@ -23,11 +23,6 @@ const currentMembers: TeamMember[] = [
     image: '/team/momotaz-begum.jpg',
   },
   {
-    name: 'Ola Ghattas',
-    role: 'Ph.D. Student',
-    image: '/team/sujosh-nag.jpg',
-  },
-  {
     name: 'Moniruzzaman Akash',
     role: "Master's Student",
     image: '/team/monir-akash.jpg',
@@ -102,10 +97,12 @@ export default function Team() {
           <ul className="text-gray-700 mb-6 space-y-2">
             <li>• <strong>Dain LaRoche</strong> – Professor, Kinesiology, UNH</li>
             <li>• <strong>Sajay Arthanat</strong> – Professor, Occupational Therapy, UNH</li>
+            <li>• <strong>Jing Wang</strong> – Professor, Nursing, UNH</li>
           </ul>
 
           <h3 className="text-xl font-bold mb-4">Lab Alumni</h3>
           <ul className="text-gray-700 space-y-2">
+            <li>• <strong>Ola Ghattas</strong> – Ph.D. Student (Completed)</li>
             <li>• <strong>Paul Gesel</strong> – PhD 2023, PickNik Robotics</li>
             <li>• <strong>Mostafa Hussein</strong> – PhD 2022, Amazon Robotics</li>
             <li>• <strong>Madison Clark-Turner</strong> – PhD 2021, Charles River Analytics</li>
