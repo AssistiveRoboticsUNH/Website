@@ -17,19 +17,19 @@ export default function Hero() {
           <div className="flex flex-wrap gap-4 mb-12">
             <Link
               href="/projects"
-              className="inline-block bg-[#cc0000] text-white font-bold py-4 px-8 rounded-lg hover:bg-[#b30000] transition text-lg"
+              className="inline-block bg-[#cc0000] text-white font-bold py-5 px-10 rounded-lg hover:bg-[#b30000] transition text-lg shadow-lg hover:shadow-xl hover:scale-105"
             >
               View Projects
             </Link>
             <Link
               href="/research"
-              className="inline-block bg-[#1a3a52] text-white font-bold py-4 px-8 rounded-lg hover:bg-[#0f2639] transition text-lg"
+              className="inline-block bg-[#1a3a52] text-white font-bold py-5 px-10 rounded-lg hover:bg-[#0f2639] transition text-lg shadow-lg hover:shadow-xl hover:scale-105"
             >
               Our Research
             </Link>
             <Link
               href="/publications"
-              className="inline-block border-2 border-[#1a3a52] text-[#1a3a52] font-bold py-4 px-8 rounded-lg hover:bg-[#1a3a52] hover:text-white transition text-lg"
+              className="inline-block border-2 border-[#1a3a52] text-[#1a3a52] font-bold py-5 px-10 rounded-lg hover:bg-[#1a3a52] hover:text-white transition text-lg shadow-md hover:shadow-lg hover:scale-105"
             >
               Publications
             </Link>
