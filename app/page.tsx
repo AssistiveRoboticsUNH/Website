@@ -28,12 +28,12 @@ export default function Home() {
       <section className="bg-white">
         <div className="container py-16 md:py-20">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
-            <div className="relative h-80 md:h-96 rounded-lg overflow-hidden shadow-lg">
+            <div className="relative h-80 md:h-96 rounded-lg overflow-hidden shadow-lg group hover:shadow-2xl transition-all">
               <Image
                 src="/robot-dementia.jpg"
                 alt="Dementia Care Robot"
                 fill
-                className="object-cover"
+                className="object-cover group-hover:scale-110 transition-transform duration-300"
                 unoptimized
               />
             </div>
@@ -48,7 +48,7 @@ export default function Home() {
               </p>
               <Link
                 href="/projects"
-                className="inline-block bg-[#cc0000] text-white font-bold py-4 px-8 rounded-lg hover:bg-[#b30000] transition text-lg shadow-md hover:shadow-lg"
+                className="inline-block bg-[#cc0000] text-white font-bold py-4 px-8 rounded-lg hover:bg-[#b30000] transition text-lg shadow-md hover:shadow-lg hover:scale-105 active:scale-95"
               >
                 View All Projects →
               </Link>
@@ -62,21 +62,21 @@ export default function Home() {
           <h2 className="text-4xl font-bold text-[#1a3a52] mb-12">Latest Publications</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mb-12">
             {publications.map((pub) => (
-              <div key={pub.arxiv} className="bg-white rounded-lg overflow-hidden shadow-md hover:shadow-lg transition flex flex-col">
-                <div className="h-32 bg-gradient-to-br from-[#1a3a52] to-[#2c5aa0] flex items-center justify-center p-4">
+              <div key={pub.arxiv} className="group bg-white rounded-lg overflow-hidden shadow-md hover:shadow-xl hover:scale-105 transition-all flex flex-col cursor-pointer">
+                <div className="h-32 bg-gradient-to-br from-[#1a3a52] to-[#2c5aa0] flex items-center justify-center p-4 group-hover:from-[#cc0000] group-hover:to-[#b30000] transition-all">
                   <div className="text-white text-center">
-                    <div className="text-2xl font-bold mb-1">{pub.arxiv ? pub.arxiv.substring(0, 4) : pub.date}</div>
+                    <div className="text-2xl font-bold mb-1 group-hover:scale-110 transition-transform">{pub.arxiv ? pub.arxiv.substring(0, 4) : pub.date}</div>
                     <div className="text-xs opacity-80">{pub.arxiv ? 'arXiv' : pub.conference}</div>
                   </div>
                 </div>
                 <div className="p-5 flex flex-col flex-grow">
-                  <h3 className="text-base font-bold text-[#1a3a52] mb-3 line-clamp-3">
-                    <a href={pub.arxiv ? `https://arxiv.org/abs/${pub.arxiv}` : '#'} target="_blank" rel="noopener noreferrer" className="hover:text-[#cc0000] transition">
+                  <h3 className="text-base font-bold text-[#1a3a52] mb-3 line-clamp-3 group-hover:text-[#cc0000] transition-colors">
+                    <a href={pub.arxiv ? `https://arxiv.org/abs/${pub.arxiv}` : '#'} target="_blank" rel="noopener noreferrer">
                       {pub.title}
                     </a>
                   </h3>
                   <p className="text-xs text-gray-600 mb-4 flex-grow">{pub.authors}</p>
-                  <a href={pub.arxiv ? `https://arxiv.org/abs/${pub.arxiv}` : '#'} target="_blank" rel="noopener noreferrer" className="text-[#cc0000] hover:text-[#1a3a52] text-sm font-semibold transition">
+                  <a href={pub.arxiv ? `https://arxiv.org/abs/${pub.arxiv}` : '#'} target="_blank" rel="noopener noreferrer" className="text-[#cc0000] hover:text-[#1a3a52] text-sm font-semibold transition group-hover:scale-105">
                     Read Paper →
                   </a>
                 </div>
@@ -95,32 +95,32 @@ export default function Home() {
           <p className="text-lg text-gray-700 max-w-2xl">Our research bridges learning algorithms, real-world robotics, and practical applications in assistive systems.</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          <div className="bg-white rounded-lg shadow-md hover:shadow-lg transition overflow-hidden">
-            <div className="h-2 bg-[#cc0000]"></div>
+          <div className="group bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all overflow-hidden cursor-pointer">
+            <div className="h-2 bg-[#cc0000] group-hover:h-4 transition-all"></div>
             <div className="p-6">
-              <div className="text-4xl font-bold text-[#cc0000] mb-4">01</div>
-              <h3 className="font-bold text-[#1a3a52] mb-3 text-lg">Learning from Demonstration</h3>
-              <p className="text-gray-700 text-sm">
+              <div className="text-4xl font-bold text-[#cc0000] mb-4 group-hover:scale-110 transition-transform">01</div>
+              <h3 className="font-bold text-[#1a3a52] mb-3 text-lg group-hover:text-[#cc0000] transition-colors">Learning from Demonstration</h3>
+              <p className="text-gray-700 text-sm group-hover:text-gray-900 transition-colors">
                 Developing algorithms for robots to learn complex tasks by observing and analyzing human demonstrations
               </p>
             </div>
           </div>
-          <div className="bg-white rounded-lg shadow-md hover:shadow-lg transition overflow-hidden">
-            <div className="h-2 bg-[#cc0000]"></div>
+          <div className="group bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all overflow-hidden cursor-pointer">
+            <div className="h-2 bg-[#cc0000] group-hover:h-4 transition-all"></div>
             <div className="p-6">
-              <div className="text-4xl font-bold text-[#cc0000] mb-4">02</div>
-              <h3 className="font-bold text-[#1a3a52] mb-3 text-lg">Temporal Feature Learning</h3>
-              <p className="text-gray-700 text-sm">
+              <div className="text-4xl font-bold text-[#cc0000] mb-4 group-hover:scale-110 transition-transform">02</div>
+              <h3 className="font-bold text-[#1a3a52] mb-3 text-lg group-hover:text-[#cc0000] transition-colors">Temporal Feature Learning</h3>
+              <p className="text-gray-700 text-sm group-hover:text-gray-900 transition-colors">
                 Understanding relationships between spatial features across time to comprehend sequential human tasks
               </p>
             </div>
           </div>
-          <div className="bg-white rounded-lg shadow-md hover:shadow-lg transition overflow-hidden">
-            <div className="h-2 bg-[#cc0000]"></div>
+          <div className="group bg-white rounded-lg shadow-md hover:shadow-xl hover:scale-105 transition-all overflow-hidden cursor-pointer">
+            <div className="h-2 bg-[#cc0000] group-hover:h-4 transition-all"></div>
             <div className="p-6">
-              <div className="text-4xl font-bold text-[#cc0000] mb-4">03</div>
-              <h3 className="font-bold text-[#1a3a52] mb-3 text-lg">Safe Deployment</h3>
-              <p className="text-gray-700 text-sm">
+              <div className="text-4xl font-bold text-[#cc0000] mb-4 group-hover:scale-110 transition-transform">03</div>
+              <h3 className="font-bold text-[#1a3a52] mb-3 text-lg group-hover:text-[#cc0000] transition-colors">Safe Deployment</h3>
+              <p className="text-gray-700 text-sm group-hover:text-gray-900 transition-colors">
                 Ensuring learned policies operate safely with verification and monitoring frameworks in real-world settings
               </p>
             </div>
