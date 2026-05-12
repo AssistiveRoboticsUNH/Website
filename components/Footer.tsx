@@ -26,6 +26,7 @@ export default function Footer() {
             <h3 className="font-bold mb-3">Navigation</h3>
             <div className="space-y-1">
               <p><Link href="/about" className="text-blue-700 hover:underline">About</Link></p>
+              <p><Link href="/projects" className="text-blue-700 hover:underline">Projects</Link></p>
               <p><Link href="/research" className="text-blue-700 hover:underline">Research</Link></p>
               <p><Link href="/team" className="text-blue-700 hover:underline">Team</Link></p>
               <p><Link href="/publications" className="text-blue-700 hover:underline">Publications</Link></p>

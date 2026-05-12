@@ -35,8 +35,8 @@ export default function Home() {
             <p className="text-gray-700 mb-6">
               This multidisciplinary project collaborates with experts in occupational therapy and kinesiology to create meaningful human-robot interactions that improve quality of life.
             </p>
-            <Link href="/research" className="text-blue-700 hover:underline font-medium">
-              Learn more about our research →
+            <Link href="/projects" className="text-blue-700 hover:underline font-medium">
+              Learn more about our projects →
             </Link>
           </div>
           <div className="relative h-64 md:h-96 rounded-lg overflow-hidden bg-gray-100">

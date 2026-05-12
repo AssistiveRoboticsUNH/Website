@@ -20,6 +20,7 @@ export default function Navbar() {
           <div className="hidden md:flex gap-8 text-sm">
             <Link href="/" className="text-gray-700 hover:text-blue-700 transition font-medium">Home</Link>
             <Link href="/about" className="text-gray-700 hover:text-blue-700 transition font-medium">About</Link>
+            <Link href="/projects" className="text-gray-700 hover:text-blue-700 transition font-medium">Projects</Link>
             <Link href="/research" className="text-gray-700 hover:text-blue-700 transition font-medium">Research</Link>
             <Link href="/team" className="text-gray-700 hover:text-blue-700 transition font-medium">Team</Link>
             <Link href="/publications" className="text-gray-700 hover:text-blue-700 transition font-medium">Publications</Link>
