@@ -1,3 +1,5 @@
+import Image from 'next/image';
+
 export default function Research() {
   return (
     <>
@@ -5,6 +7,17 @@ export default function Research() {
         <div className="container">
           <h1>Research</h1>
         </div>
+      </div>
+
+      <div className="relative h-64 md:h-80 w-full bg-gray-100 overflow-hidden">
+        <Image
+          src="/research-header.png"
+          alt="CARL Lab Research"
+          fill
+          className="object-cover"
+          unoptimized
+        />
+        <div className="absolute inset-0 bg-black/30"></div>
       </div>
 
       <div className="container py-16">

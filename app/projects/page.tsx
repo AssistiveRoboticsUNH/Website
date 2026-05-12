@@ -10,6 +10,10 @@ export default function Projects() {
         </div>
       </div>
 
+      <div className="relative h-48 md:h-64 w-full bg-gradient-to-r from-[#1a3a52] to-[#2c5aa0] overflow-hidden">
+        <div className="absolute inset-0 bg-black/20"></div>
+      </div>
+
       <div className="container py-16">
         <section className="mb-20">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-12 items-center">

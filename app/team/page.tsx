@@ -39,6 +39,8 @@ const currentMembers: TeamMember[] = [
   },
 ];
 
+import Image from 'next/image';
+
 export default function Team() {
   return (
     <>
@@ -46,6 +48,17 @@ export default function Team() {
         <div className="container">
           <h1>Team</h1>
         </div>
+      </div>
+
+      <div className="relative h-64 md:h-80 w-full bg-gray-100 overflow-hidden">
+        <Image
+          src="/lab-team.jpg"
+          alt="CARL Lab Team"
+          fill
+          className="object-cover"
+          unoptimized
+        />
+        <div className="absolute inset-0 bg-black/30"></div>
       </div>
 
       <div className="container py-16">
