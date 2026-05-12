@@ -116,30 +116,91 @@ export default function Publications() {
       </div>
 
       <div className="container py-16">
-        <div className="space-y-4 max-w-4xl">
+        <h2 className="text-3xl font-bold text-[#1a3a52] mb-8">Research Papers</h2>
+        <div className="space-y-4 max-w-4xl mb-16">
           {publications.map((pub, idx) => (
-            <div key={idx} className="border-b border-gray-200 pb-4">
+            <div key={idx} className="bg-white border border-gray-200 rounded-lg p-5 hover:border-[#cc0000] transition">
               <div className="flex justify-between items-start gap-4 mb-2">
-                <h3 className="text-base font-semibold text-gray-900 flex-1">
+                <h3 className="text-base font-semibold text-[#1a3a52] flex-1">
                   {pub.arxiv ? (
-                    <a href={`https://arxiv.org/abs/${pub.arxiv}`} target="_blank" rel="noopener noreferrer" className="hover:text-blue-700 transition">
+                    <a href={`https://arxiv.org/abs/${pub.arxiv}`} target="_blank" rel="noopener noreferrer" className="hover:text-[#cc0000] transition">
                       {pub.title}
                     </a>
                   ) : (
                     pub.title
                   )}
                 </h3>
-                <span className="text-xs text-gray-500 whitespace-nowrap">{pub.date}</span>
+                <span className="text-xs text-gray-500 whitespace-nowrap flex-shrink-0">{pub.date}</span>
               </div>
               <p className="text-sm text-gray-700 mb-2">{pub.authors}</p>
-              <p className="text-xs text-gray-600 mb-2">{pub.conference}</p>
-              {pub.arxiv && (
-                <a href={`https://arxiv.org/abs/${pub.arxiv}`} target="_blank" rel="noopener noreferrer" className="text-blue-700 text-xs hover:underline">
-                  arXiv:{pub.arxiv}
-                </a>
-              )}
+              <p className="text-xs text-gray-600 font-medium mb-3">{pub.conference}</p>
+              <div className="flex gap-3 flex-wrap text-xs">
+                {pub.arxiv && (
+                  <>
+                    <a href={`https://arxiv.org/abs/${pub.arxiv}`} target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000] transition">
+                      arXiv:{pub.arxiv}
+                    </a>
+                    <span className="text-gray-400">|</span>
+                    <a href={`https://arxiv.org/pdf/${pub.arxiv}`} target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000] transition">
+                      PDF
+                    </a>
+                  </>
+                )}
+              </div>
             </div>
           ))}
+        </div>
+
+        <div className="border-t-2 border-[#cc0000] pt-12">
+          <h2 className="text-3xl font-bold text-[#1a3a52] mb-8">Video Demonstrations & Presentations</h2>
+
+          <div className="bg-gradient-to-r from-blue-50 to-red-50 border-2 border-[#2c5aa0] rounded-lg p-8 max-w-4xl">
+            <p className="text-gray-700 mb-4">
+              Our research includes demonstrations of robot learning algorithms on real robotic platforms. For videos of our robots in action:
+            </p>
+            <ul className="space-y-3 text-sm text-gray-700">
+              <li className="flex gap-3">
+                <span className="text-[#cc0000] font-bold">→</span>
+                <span><strong>CARL Lab YouTube Channel:</strong> Videos of robot demonstrations and learning tasks</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="text-[#cc0000] font-bold">→</span>
+                <span><strong>Conference Presentations:</strong> Videos from ICRA, IROS, HRI, and NeurIPS will be available as papers are presented</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="text-[#cc0000] font-bold">→</span>
+                <span><strong>Research Platforms:</strong> Demonstrations on Spot, Stretch, Franka, YuMi, and other robots in the lab</span>
+              </li>
+              <li className="flex gap-3">
+                <span className="text-[#cc0000] font-bold">→</span>
+                <span><strong>Supplementary Materials:</strong> Check arXiv paper pages for supplementary videos and additional results</span>
+              </li>
+            </ul>
+            <p className="text-sm text-gray-600 mt-6">
+              For latest video updates and demonstrations, contact <a href="mailto:carl@cs.unh.edu" className="text-[#2c5aa0] hover:text-[#cc0000]">carl@cs.unh.edu</a>
+            </p>
+          </div>
+
+          <div className="mt-12 grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl">
+            <div className="border-l-4 border-[#cc0000] pl-6">
+              <h3 className="font-bold text-[#1a3a52] mb-3">Featured Robots</h3>
+              <ul className="text-sm text-gray-700 space-y-2">
+                <li>• Boston Dynamics Spot</li>
+                <li>• Hello Robot Stretch 3</li>
+                <li>• Franka Research 3 (FR3)</li>
+                <li>• ABB YuMi</li>
+                <li>• Unitree Go1</li>
+              </ul>
+            </div>
+            <div className="border-l-4 border-[#cc0000] pl-6">
+              <h3 className="font-bold text-[#1a3a52] mb-3">Related Resources</h3>
+              <ul className="text-sm space-y-2">
+                <li><a href="https://robotsforaging.cs.unh.edu/" target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000]">Robots for Foraging Project</a></li>
+                <li><a href="https://scholar.google.com/citations?user=YP9KtBQAAAAJ&hl=en" target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000]">Momotaz Begum Google Scholar</a></li>
+                <li><a href="https://arxiv.org/list/cs.RO/recent" target="_blank" rel="noopener noreferrer" className="text-[#2c5aa0] hover:text-[#cc0000]">Robotics on arXiv</a></li>
+              </ul>
+            </div>
+          </div>
         </div>
       </div>
     </>
