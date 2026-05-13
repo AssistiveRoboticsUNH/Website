@@ -1,133 +1,122 @@
 import Link from 'next/link';
 import Image from 'next/image';
 
+const stats = [
+  { value: '17', label: 'Publications' },
+  { value: '6+', label: 'Robot Platforms' },
+  { value: '9', label: 'Active Projects' },
+];
+
+const highlights = [
+  {
+    tag: 'arXiv 2025',
+    title: 'Trajectory-Consistent Flow Matching',
+    desc: '70–100% success on long-horizon manipulation tasks',
+    href: 'https://arxiv.org/abs/2605.08511',
+  },
+  {
+    tag: 'arXiv 2025',
+    title: 'TAIL-Safe: Task-Agnostic Safety Monitoring',
+    desc: 'Robots that know when not to act',
+    href: 'https://arxiv.org/abs/2605.01195',
+  },
+];
+
 export default function Hero() {
   return (
-    <section className="bg-white">
-      {/* Main Hero Section */}
-      <div className="container py-12 md:py-16">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
-          {/* Logo and Main Content */}
-          <div className="md:col-span-2">
-            <div className="mb-8 flex items-center gap-4">
-              <div className="relative h-20 w-20 flex-shrink-0">
+    <section>
+      {/* ── Main Hero ── */}
+      <div className="bg-[#0a2240]">
+        <div className="container py-16 md:py-24">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+            {/* Left */}
+            <div>
+              <h1 className="text-5xl md:text-6xl font-black text-white leading-[1.0] mb-6 tracking-tight">
+                Robots that<br />
+                <span className="text-[#cc0000]">learn.</span><br />
+                Robots that<br />
+                <span className="text-[#cc0000]">help.</span>
+              </h1>
+
+              <p className="text-white/65 text-lg leading-relaxed mb-10 max-w-lg">
+                The Cognitive Assistive Robotics Lab builds imitation learning, visuomotor control, and safety-verification algorithms for real-world assistive applications.
+              </p>
+
+              <div className="flex flex-wrap gap-4 mb-12">
+                <Link href="/research" className="inline-flex items-center gap-2 bg-[#cc0000] text-white px-8 py-4 rounded-lg font-bold text-base hover:bg-[#a80000] transition-all shadow-lg hover:shadow-red-900/40 hover:-translate-y-0.5 active:translate-y-0">
+                  Our Research →
+                </Link>
+                <Link href="/publications" className="inline-flex items-center gap-2 border border-white/20 text-white/80 px-8 py-4 rounded-lg font-semibold text-base hover:border-white/50 hover:text-white hover:bg-white/5 transition-all">
+                  Papers & Demos
+                </Link>
+              </div>
+
+              <div className="flex flex-wrap gap-8 pt-6 border-t border-white/10">
+                {stats.map((s) => (
+                  <div key={s.label}>
+                    <div className="text-2xl md:text-3xl font-black text-white tracking-tight">{s.value}</div>
+                    <div className="text-white/40 text-xs font-semibold tracking-widest uppercase mt-1">{s.label}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Right — lab hero image + recent paper cards */}
+            <div className="hidden lg:block space-y-4">
+              <div className="relative rounded-2xl overflow-hidden aspect-video shadow-2xl">
                 <Image
-                  src="/logo.png"
-                  alt="CARL Lab Logo"
+                  src="/lab-hero.jpg"
+                  alt="Robot manipulation research at CARL Lab"
                   fill
-                  className="object-contain"
+                  className="object-cover object-center"
                   unoptimized
+                  priority
                 />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0a2240]/70 via-transparent to-transparent" />
+                <div className="absolute bottom-4 left-4 right-4 flex items-end justify-between">
+                  <span className="badge-red text-xs">Robot Learning Lab</span>
+                  <span className="text-white/60 text-xs">UNH · Kingsbury Hall</span>
+                </div>
               </div>
-              <div>
-                <p className="text-sm font-semibold text-[#cc0000] tracking-widest uppercase">Cognitive Assistive Robotics Lab</p>
-                <h1 className="text-3xl md:text-4xl font-bold text-[#1a3a52] leading-tight">
-                  Research in<br/>Robot Learning
-                </h1>
+
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { v: '17', l: 'Publications' },
+                  { v: '6+', l: 'Robots' },
+                  { v: '9', l: 'Projects' },
+                ].map((s) => (
+                  <div key={s.l} className="bg-white/5 border border-white/10 rounded-xl p-4 text-center">
+                    <div className="text-white text-xl font-black">{s.v}</div>
+                    <p className="text-white/40 text-xs mt-0.5">{s.l}</p>
+                  </div>
+                ))}
               </div>
             </div>
-
-            <p className="text-lg text-gray-700 mb-8 leading-relaxed max-w-2xl">
-              Developing learning and perception algorithms for robots to enable safe, effective human-robot interaction in assistive applications. Our work combines imitation learning, visuomotor control, and safety verification.
-            </p>
-
-            {/* Key Research Metrics */}
-            <div className="grid grid-cols-3 gap-6 mb-8 py-6 border-y border-gray-200">
-              <div>
-                <div className="text-3xl font-bold text-[#cc0000] mb-1">17</div>
-                <p className="text-xs text-gray-600 uppercase tracking-wide">Publications</p>
-              </div>
-              <div>
-                <div className="text-3xl font-bold text-[#cc0000] mb-1">9</div>
-                <p className="text-xs text-gray-600 uppercase tracking-wide">Active Projects</p>
-              </div>
-              <div>
-                <div className="text-3xl font-bold text-[#cc0000] mb-1">6+</div>
-                <p className="text-xs text-gray-600 uppercase tracking-wide">Robot Platforms</p>
-              </div>
-            </div>
-
-            {/* CTA Buttons */}
-            <div className="flex flex-wrap gap-4">
-              <Link
-                href="/research"
-                className="inline-block bg-[#cc0000] text-white font-bold py-5 px-10 rounded-lg hover:bg-[#b30000] transition shadow-lg hover:shadow-xl hover:scale-105 active:scale-95"
-              >
-                View Research →
-              </Link>
-              <Link
-                href="/publications"
-                className="inline-block bg-[#1a3a52] text-white font-bold py-5 px-10 rounded-lg hover:bg-[#0f2639] transition shadow-lg hover:shadow-xl hover:scale-105 active:scale-95"
-              >
-                Papers & Videos
-              </Link>
-              <Link
-                href="/team"
-                className="inline-block border-2 border-[#1a3a52] text-[#1a3a52] font-bold py-5 px-10 rounded-lg hover:bg-[#1a3a52] hover:text-white transition shadow-md hover:shadow-lg hover:scale-105 active:scale-95"
-              >
-                Our Team
-              </Link>
-            </div>
-          </div>
-
-          {/* Quick Links Panel */}
-          <div className="bg-gradient-to-br from-[#1a3a52] to-[#2c5aa0] text-white rounded-lg p-8 shadow-lg h-fit sticky top-6">
-            <h3 className="font-bold text-lg mb-6">Research Focus</h3>
-            <ul className="space-y-4">
-              <li className="flex items-start gap-3">
-                <span className="text-[#99ff99] font-bold text-lg flex-shrink-0">→</span>
-                <div>
-                  <p className="font-semibold text-sm mb-1">Flow Matching</p>
-                  <p className="text-xs opacity-80">Trajectory-consistent policies</p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="text-[#99ff99] font-bold text-lg flex-shrink-0">→</span>
-                <div>
-                  <p className="font-semibold text-sm mb-1">Safety First</p>
-                  <p className="text-xs opacity-80">Task-agnostic monitoring</p>
-                </div>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="text-[#99ff99] font-bold text-lg flex-shrink-0">→</span>
-                <div>
-                  <p className="font-semibold text-sm mb-1">Assistive Robots</p>
-                  <p className="text-xs opacity-80">Real-world applications</p>
-                </div>
-              </li>
-            </ul>
-            <Link
-              href="/research"
-              className="block mt-8 bg-[#cc0000] text-white font-bold py-3 px-4 rounded-lg hover:bg-[#b30000] transition text-center text-sm"
-            >
-              Explore All Research
-            </Link>
           </div>
         </div>
       </div>
 
-      {/* About Section */}
-      <div className="bg-gray-50 border-t-4 border-[#cc0000]">
-        <div className="container py-16">
-          <div className="max-w-4xl">
-            <h2 className="text-3xl font-bold text-[#1a3a52] mb-6">About CARL Lab</h2>
-            <p className="text-lg text-gray-700 mb-6 leading-relaxed">
-              The Cognitive Assistive Robotics Lab at the University of New Hampshire develops learning and perception algorithms that enable robots to understand human tasks, learn from demonstrations, and execute complex manipulation and assistance behaviors in real-world environments.
-            </p>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              <div className="border-l-4 border-[#cc0000] pl-6">
-                <h3 className="font-bold text-[#1a3a52] mb-3 text-lg">Learning Algorithms</h3>
-                <p className="text-sm text-gray-700">Temporal feature extraction, policy learning, and trajectory learning from human demonstrations</p>
-              </div>
-              <div className="border-l-4 border-[#cc0000] pl-6">
-                <h3 className="font-bold text-[#1a3a52] mb-3 text-lg">Safe Deployment</h3>
-                <p className="text-sm text-gray-700">Safety monitoring frameworks and verification for robust real-world deployment</p>
-              </div>
-              <div className="border-l-4 border-[#cc0000] pl-6">
-                <h3 className="font-bold text-[#1a3a52] mb-3 text-lg">Assistive Applications</h3>
-                <p className="text-sm text-gray-700">Dementia care, home rehabilitation, and human-robot collaboration systems</p>
-              </div>
+      {/* ── Recent Highlights ticker ── */}
+      <div className="bg-white border-b border-gray-100">
+        <div className="container py-5">
+          <div className="flex flex-col sm:flex-row gap-4 sm:items-center">
+            <span className="text-2xs font-bold tracking-widest uppercase text-[#cc0000] flex-shrink-0 sm:pr-6 sm:border-r sm:border-gray-200">
+              Latest
+            </span>
+            <div className="flex flex-col sm:flex-row gap-3 flex-1">
+              {highlights.map((h) => (
+                <a
+                  key={h.href}
+                  href={h.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex-1 flex items-center gap-3 px-4 py-3 rounded-lg border border-transparent hover:border-gray-200 hover:bg-gray-50 transition-all group"
+                >
+                  <span className="flex-shrink-0 text-2xs font-bold bg-[#cc0000] text-white px-1.5 py-0.5 rounded">{h.tag}</span>
+                  <span className="text-sm font-semibold text-gray-800 group-hover:text-[#cc0000] transition-colors truncate">{h.title}</span>
+                  <span className="hidden md:block text-xs text-gray-400 truncate flex-shrink-0">— {h.desc}</span>
+                </a>
+              ))}
             </div>
           </div>
         </div>
