@@ -179,16 +179,16 @@ export default function Home() {
       <section className="py-20 bg-white overflow-hidden">
         <div className="container">
           <div className="grid grid-cols-1 lg:grid-cols-5 gap-0 rounded-3xl overflow-hidden shadow-2xl border border-gray-100">
-            {/* Photo column — portrait, intentionally tall */}
-            <div className="lg:col-span-2 relative min-h-[400px] lg:min-h-[560px] bg-gray-900">
+            {/* Photo column */}
+            <div className="lg:col-span-2 relative min-h-[300px] lg:min-h-[480px] bg-gray-900">
               <Image
                 src="/lab-gathering.jpg"
                 alt="CARL Lab students with Boston Dynamics Spot robot"
                 fill
-                className="object-cover object-[center_20%]"
+                className="object-cover object-center"
                 unoptimized
               />
-              <div className="absolute inset-0 bg-gradient-to-r from-transparent to-[#0a2240]/30 lg:bg-gradient-to-t lg:from-[#0a2240]/50 lg:to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0a2240]/40 via-transparent to-transparent" />
             </div>
 
             {/* Content column */}
