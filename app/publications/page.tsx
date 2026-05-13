@@ -145,12 +145,14 @@ function PaperRow({ paper, isSelected, onSelect }: {
   return (
     <>
       <div
-        className={`group flex flex-col sm:flex-row sm:items-start gap-4 p-5 rounded-xl border cursor-pointer transition-all duration-200 ${
+        className={`group flex flex-col sm:flex-row sm:items-start gap-4 p-5 rounded-xl border transition-all duration-200 ${
+          paper.videoUrl ? 'cursor-pointer' : ''
+        } ${
           isSelected
             ? 'border-[#cc0000] bg-red-50/40'
             : 'border-gray-100 hover:border-gray-200 hover:bg-gray-50/60'
         }`}
-        onClick={onSelect}
+        onClick={paper.videoUrl ? onSelect : undefined}
       >
         {/* Year badge */}
         <div className="flex-shrink-0 sm:w-20 flex sm:flex-col items-center sm:items-end gap-2">
