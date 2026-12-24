@@ -42,7 +42,7 @@
     "playwright": "^1.63.0",
     "postcss": "^8.4.32",
     "tailwindcss": "^4.3.3",
-    "typescript": "^6.0.3"
+    "typescript": "^7.1.2"
   },
   "engines": {
     "node": ">=22"
