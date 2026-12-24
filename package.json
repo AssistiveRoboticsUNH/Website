@@ -4,10 +4,15 @@
   "description": "CARL - Cognitive Assistive Robotics Lab",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "next lint"
+    "dev": "next dev --port 3001",
+    "build": "next build && node scripts/assemble-standalone.mjs",
+    "start": "node scripts/serve-standalone.mjs",
+    "preview": "node scripts/serve-standalone.mjs",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint",
+    "check": "npm run typecheck && npm run lint && npm run build",
+    "audit:layout": "node scripts/layout-audit.mjs",
+    "check:links": "node scripts/check-links.mjs"
   },
   "keywords": [
     "robotics",
@@ -17,16 +22,29 @@
   "author": "Sujosh Nag",
   "license": "MIT",
   "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "gray-matter": "^4.0.3",
+    "lenis": "^1.3.26",
+    "lucide-react": "^1.48.0",
     "next": "^16.2.6",
     "react": "^19.2.6",
-    "react-dom": "^19.2.6"
+    "react-dom": "^19.2.6",
+    "sharp": "^0.34.5",
+    "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^25.7.0",
     "@types/react": "^19.2.14",
-    "autoprefixer": "^10.4.16",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^16.3.6",
+    "playwright": "^1.63.0",
     "postcss": "^8.4.32",
-    "tailwindcss": "^3.4.0",
+    "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

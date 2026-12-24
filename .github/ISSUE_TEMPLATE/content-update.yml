@@ -1,0 +1,41 @@
+name: Content update
+description: Add or correct a paper, profile, robot, photo, news item or research area.
+title: "Content: "
+labels: [content]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Lab members can also make the change themselves: docs/CONTENT.md explains each kind of edit.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of content?
+      options:
+        - Publication
+        - Team profile
+        - Robot
+        - Gallery photo
+        - News item
+        - Research area
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      description: Where it appears, or should appear.
+      placeholder: https://carl.cs.unh.edu/publications
+  - type: textarea
+    id: change
+    attributes:
+      label: The change
+      description: The exact text or details to add or correct. For a paper, include title, authors, venue, year and DOI or arXiv link.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: Where the facts come from (paper PDF, venue page, the person themselves). Attach any photo here.

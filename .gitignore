@@ -17,18 +17,21 @@ node_modules/
 # misc
 .DS_Store
 *.pem
+*.tsbuildinfo
 
 # debug
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# local env files
+# local env files (secrets live in GitHub and on the server, never here)
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
+
+# deploy keys made while following docs/DEPLOY.md
+*_deploy_key
+*_deploy_key.pub
 
 # ide
 .vscode/
@@ -39,3 +42,4 @@ yarn-error.log*
 # OS
 .DS_Store
 Thumbs.db
+

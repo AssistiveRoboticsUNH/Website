@@ -1,0 +1,37 @@
+# systemd unit for the site. Install as /etc/systemd/system/carl-website.service,
+# then: sudo systemctl daemon-reload && sudo systemctl enable --now carl-website
+#
+# Replace /srv/carl-website with DEPLOY_PATH and "carl" with the deploy
+# account. The unit runs whatever release current/ points at; the deploy
+# switches that link and restarts the service.
+
+[Unit]
+Description=CARL Lab website (Next.js)
+After=network.target
+
+[Service]
+Type=simple
+User=carl
+Group=carl
+WorkingDirectory=/srv/carl-website/current
+ExecStart=/usr/bin/node /srv/carl-website/current/server.js
+Environment=NODE_ENV=production
+# Must match the APP_PORT repository variable and the reverse proxy.
+Environment=PORT=3002
+# Listen on loopback only; the reverse proxy is the public entry point.
+Environment=HOSTNAME=127.0.0.1
+# Optional settings and secrets; the deploy also copies it into each release.
+EnvironmentFile=-/srv/carl-website/shared/.env
+Restart=on-failure
+RestartSec=5
+
+# Hardening. The app only writes its image cache (shared/cache).
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/srv/carl-website/shared
+# Remove this line if DEPLOY_PATH is under /home.
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

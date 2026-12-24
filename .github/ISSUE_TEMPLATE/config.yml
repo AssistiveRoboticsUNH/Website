@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Contact the lab
+    url: https://carl.cs.unh.edu/team#join
+    about: Questions about joining the lab or the lab's research, rather than this website.

@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Deploy runs the same checks through this entry point before it ships.
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit, tag or branch to check out (empty means the triggering commit)
+        type: string
+        default: ""
+    outputs:
+      sha:
+        description: The commit that was built
+        value: ${{ jobs.verify.outputs.sha }}
+
+permissions:
+  contents: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+  # The production server runs on this port during the checks (never 3000).
+  PREVIEW_PORT: "3002"
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    # A new push to a pull request cancels its older run; runs on main (and
+    # the run inside Deploy, whose workflow name differs) always finish.
+    concurrency:
+      group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+    outputs:
+      sha: ${{ steps.meta.outputs.sha }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Set up Node (version from .nvmrc)
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Record the commit
+        id: meta
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Restore the Next.js build cache
+        uses: actions/cache@v6
+        with:
+          path: .next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/**', 'content/**', 'public/**', 'next.config.ts') }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
+
+      # `next build` loads every file in content/ and stops on a missing or
+      # invalid field, so this step is also the content check.
+      - name: Build (also validates content/)
+        run: npm run build
+        env:
+          RELEASE_ID: ${{ steps.meta.outputs.sha }}
+
+      - name: Start the production server
+        run: |
+          nohup npm run preview > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -fsS -o /dev/null "http://127.0.0.1:${PREVIEW_PORT}/"; then exit 0; fi
+            sleep 1
+          done
+          echo "::error::The production server did not answer on port ${PREVIEW_PORT}."
+          cat "$RUNNER_TEMP/server.log"
+          exit 1
+        env:
+          PORT: ${{ env.PREVIEW_PORT }}
+
+      - name: Check internal links
+        run: npm run check:links
+        env:
+          LINK_CHECK_BASE_URL: http://127.0.0.1:${{ env.PREVIEW_PORT }}
+
+      - name: Cache the Playwright browser
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install the Playwright browser
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps --only-shell chromium
+
+      - name: Install the Playwright system libraries
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Layout audit
+        run: npm run audit:layout
+        env:
+          AUDIT_BASE_URL: http://127.0.0.1:${{ env.PREVIEW_PORT }}
+
+      - name: Show the server log
+        if: failure()
+        run: cat "$RUNNER_TEMP/server.log" || true
+
+      # The tarball keeps file modes; reviewers can run it with
+      # `node server.js` (see CONTRIBUTING.md), and Deploy ships it as is.
+      - name: Package the build
+        run: tar -czf "$RUNNER_TEMP/site-build.tar.gz" --exclude=./.next/cache -C .next/standalone .
+
+      - name: Upload the build
+        uses: actions/upload-artifact@v7
+        with:
+          name: site-build
+          path: ${{ runner.temp }}/site-build.tar.gz
+          retention-days: 14
+          if-no-files-found: error

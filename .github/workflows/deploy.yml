@@ -1,0 +1,176 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit SHA, tag or branch to build and deploy (empty means the latest main). Use this to redeploy an older commit.
+        required: false
+        default: ""
+
+# One deploy at a time. A deploy in progress is never cancelled; a newer one
+# waits for it.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    # Manual runs deploy from main only; pick an older commit with `ref`.
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ inputs.ref }}
+
+  deploy:
+    name: Deploy to production
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment:
+      name: production
+      url: ${{ vars.SITE_URL || 'https://carl.cs.unh.edu' }}
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || vars.DEPLOY_PORT || '22' }}
+      RESTART_CMD: ${{ secrets.DEPLOY_RESTART_CMD || vars.DEPLOY_RESTART_CMD || 'sudo systemctl restart carl-website' }}
+      APP_PORT: ${{ vars.APP_PORT || '3002' }}
+      SITE_URL: ${{ vars.SITE_URL || 'https://carl.cs.unh.edu' }}
+      RELEASE: ${{ needs.verify.outputs.sha }}
+    steps:
+      - name: Check the deploy settings
+        id: config
+        run: |
+          missing=()
+          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_PATH DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            message="Deploy skipped: the production environment is missing ${missing[*]}. The build passed; see docs/DEPLOY.md to finish setup."
+            echo "::notice title=Deploy skipped::${message}"
+            echo "### Deploy skipped" >> "$GITHUB_STEP_SUMMARY"
+            echo "${message}" >> "$GITHUB_STEP_SUMMARY"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out (for the deploy scripts)
+        if: steps.config.outputs.ready == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE }}
+          persist-credentials: false
+          sparse-checkout: deploy
+
+      - name: Download the verified build
+        if: steps.config.outputs.ready == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          name: site-build
+          path: ${{ runner.temp }}
+
+      - name: Unpack the build
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          tar -xzf "$RUNNER_TEMP/site-build.tar.gz" -C "$RUNNER_TEMP/release"
+          test -f "$RUNNER_TEMP/release/server.js"
+
+      - name: Set up SSH
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts_deploy
+          cat > ~/.ssh/config <<CONFIG
+          Host deploy-target
+            HostName ${DEPLOY_HOST}
+            User ${DEPLOY_USER}
+            Port ${DEPLOY_PORT}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            UserKnownHostsFile ~/.ssh/known_hosts_deploy
+            StrictHostKeyChecking yes
+            BatchMode yes
+            ConnectTimeout 20
+            ServerAliveInterval 15
+          CONFIG
+          chmod 600 ~/.ssh/config
+
+      - name: Prepare the server
+        id: prepare
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          out="$(bash deploy/run-remote.sh prepare)"
+          echo "$out"
+          echo "live=$(sed -n 's/^live=//p' <<< "$out")" >> "$GITHUB_OUTPUT"
+
+      # A new folder per commit, so the live site is untouched while files
+      # copy. Files unchanged since the live release are hard-linked to it
+      # rather than sent again.
+      - name: Upload the release
+        if: steps.config.outputs.ready == 'true'
+        env:
+          LIVE: ${{ steps.prepare.outputs.live }}
+        run: |
+          link_dest=()
+          if [ -n "$LIVE" ] && [ "$LIVE" != "$RELEASE" ]; then
+            link_dest=(--link-dest="${DEPLOY_PATH}/releases/${LIVE}/")
+          fi
+          rsync -az --delete --stats "${link_dest[@]}" -e ssh \
+            "$RUNNER_TEMP/release/" "deploy-target:${DEPLOY_PATH}/releases/${RELEASE}/"
+
+      - name: Switch to the new release
+        id: activate
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          set -o pipefail
+          bash deploy/run-remote.sh activate "$RELEASE" | tee "$RUNNER_TEMP/activate.log"
+          echo "previous=$(sed -n 's/^previous=//p' "$RUNNER_TEMP/activate.log")" >> "$GITHUB_OUTPUT"
+
+      - name: Check the live site
+        id: smoke
+        if: steps.config.outputs.ready == 'true'
+        run: |
+          status=0
+          for path in / /research /sitemap.xml; do
+            url="${SITE_URL%/}${path}"
+            code=000
+            for _ in 1 2 3 4 5 6; do
+              code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 "$url" || true)"
+              [ "$code" = "200" ] && break
+              sleep 5
+            done
+            echo "${code} ${url}"
+            [ "$code" = "200" ] || status=1
+          done
+          exit "$status"
+
+      - name: Roll back after a failed live check
+        if: failure() && steps.smoke.outcome == 'failure' && steps.activate.outputs.previous != ''
+        env:
+          PREVIOUS: ${{ steps.activate.outputs.previous }}
+        run: |
+          echo "::error::The live site failed its check after ${RELEASE} went live; switching back to ${PREVIOUS}."
+          bash deploy/run-remote.sh rollback "$PREVIOUS"
+
+      - name: Summary
+        if: steps.config.outputs.ready == 'true' && success()
+        run: |
+          {
+            echo "### Deployed"
+            echo "Commit \`${RELEASE}\` is live at ${SITE_URL}."
+            echo "Previous release: \`${{ steps.activate.outputs.previous || 'none' }}\` (roll back with the Roll back workflow)."
+          } >> "$GITHUB_STEP_SUMMARY"
