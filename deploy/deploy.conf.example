@@ -1,0 +1,11 @@
+# /etc/carl-website/deploy.conf, owned by root, mode 644. Read by release.sh
+# as plain KEY=value lines (never run). All optional; defaults shown.
+
+# Port of the Node server; must match PORT in carl-website.service.
+APP_PORT=3002
+# Public address checked after each deploy and rollback.
+SITE_URL=https://carl.cs.unh.edu
+# "true" only until Apache proxies to the site (first deploy).
+SKIP_PUBLIC_CHECK=false
+# Activated releases to keep.
+KEEP_RELEASES=5

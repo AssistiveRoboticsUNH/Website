@@ -1,0 +1,92 @@
+name: Uptime
+
+# Checks the public site from outside the campus network. On failure it opens
+# an issue labelled `site-down` (or comments on the one already open); when
+# the site answers again it closes that issue.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    name: Check the public site
+    # Runs on a GitHub-hosted runner, never on the web server. Off while
+    # SKIP_PUBLIC_CHECK is "true" (before the web server proxies to the site).
+    if: vars.SKIP_PUBLIC_CHECK != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://carl.cs.unh.edu' }}
+      MIN_CERT_DAYS: "14"
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Check pages and certificate
+        id: check
+        run: |
+          report="$RUNNER_TEMP/report.md"
+          : > "$report"
+          failed=0
+          for path in / /research /publications /sitemap.xml; do
+            url="${SITE_URL%/}${path}"
+            code=000
+            for _ in 1 2 3; do
+              code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$url" || true)"
+              [ "$code" = "200" ] && break
+              sleep 10
+            done
+            echo "${code} ${url}"
+            if [ "$code" != "200" ]; then
+              echo "- \`${url}\` answered ${code} (expected 200)" >> "$report"
+              failed=1
+            fi
+          done
+
+          host="$(sed -E 's#^https?://([^/:]+).*#\1#' <<< "$SITE_URL")"
+          end="$(openssl s_client -connect "${host}:443" -servername "$host" < /dev/null 2> /dev/null \
+            | openssl x509 -noout -enddate 2> /dev/null | cut -d= -f2 || true)"
+          if [ -z "$end" ]; then
+            echo "- Could not read the TLS certificate of ${host}" >> "$report"
+            failed=1
+          else
+            days=$(( ($(date -d "$end" +%s) - $(date +%s)) / 86400 ))
+            echo "Certificate for ${host} expires ${end} (${days} days)"
+            if [ "$days" -lt "$MIN_CERT_DAYS" ]; then
+              echo "- The TLS certificate of ${host} expires in ${days} days (${end}); renewal (certbot) may be failing" >> "$report"
+              failed=1
+            fi
+          fi
+          echo "failed=${failed}" >> "$GITHUB_OUTPUT"
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Open or update the site-down issue
+        if: steps.check.outputs.failed == '1'
+        run: |
+          body="$(printf 'Uptime check failed at %s UTC for %s:\n\n%s\n\nRun: %s' \
+            "$(date -u '+%Y-%m-%d %H:%M')" "$SITE_URL" "$(cat "$RUNNER_TEMP/report.md")" "$RUN_URL")"
+          gh label create site-down --color B60205 --description "The public site failed its uptime check" --force
+          number="$(gh issue list --label site-down --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "Site down: ${SITE_URL}" --label site-down --body "$body"
+          fi
+          exit 1
+
+      - name: Close the site-down issue
+        if: steps.check.outputs.failed == '0'
+        run: |
+          number="$(gh issue list --label site-down --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh issue close "$number" --comment "The site answers again ($(date -u '+%Y-%m-%d %H:%M') UTC). Run: ${RUN_URL}"
+          fi

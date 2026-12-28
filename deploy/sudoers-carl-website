@@ -1,4 +1,4 @@
-# Lets the deploy account restart the site and nothing else.
-# Install with: sudo visudo -f /etc/sudoers.d/carl-website
-# Replace "carl" with the deploy account; check the systemctl path with `command -v systemctl`.
+# Lets the deploy account carl restart the site and nothing else. Install with:
+#   install -o root -g root -m 440 deploy/sudoers-carl-website /etc/sudoers.d/carl-website
+#   visudo -cf /etc/sudoers.d/carl-website
 carl ALL=(root) NOPASSWD: /usr/bin/systemctl restart carl-website, /usr/bin/systemctl status carl-website

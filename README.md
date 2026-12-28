@@ -78,8 +78,8 @@ scripts/
   layout-audit.mjs   responsive and no-JS checks
   check-links.mjs    internal link check over a running server
   assemble-standalone.mjs, serve-standalone.mjs   build packaging and preview
-deploy/              server-side release script, systemd unit, proxy examples
-.github/             CI, deploy and rollback workflows, templates, Dependabot
+deploy/              deploy agent, release script, systemd units, sudoers rule, Apache vhost
+.github/             CI, deploy, deploy-check and uptime workflows, templates, Dependabot
 ```
 
 ## How content becomes pages
@@ -181,9 +181,10 @@ Google Search Console.
 
 ## Deploying
 
-Every push to `main` is checked and deployed by GitHub Actions to the UNH
-Computer Science web server, where the site runs as a Node.js service
-behind the department's web server. A new paper or profile goes live a few
-minutes after its pull request is merged, with no manual step. Setup,
-secrets, branch protection and rollback are in
+Every push to `main` is built and checked by GitHub Actions; a deploy agent
+on carl.cs.unh.edu picks up the verified build within a few minutes and
+puts it live behind Apache. The server only makes outbound requests, so no
+SSH access or deploy secrets are involved. A new paper or profile goes live
+a few minutes after its pull request is merged, with no manual step.
+Server setup, branch protection, rollback and uptime monitoring are in
 [`docs/DEPLOY.md`](docs/DEPLOY.md).

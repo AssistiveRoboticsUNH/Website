@@ -29,9 +29,6 @@ yarn-error.log*
 .env.*
 !.env.example
 
-# deploy keys made while following docs/DEPLOY.md
-*_deploy_key
-*_deploy_key.pub
 
 # ide
 .vscode/

@@ -105,6 +105,10 @@ The team must exist and have write access to the repository. Then turn on
 
 ## Secrets
 
-Never commit `.env` files, keys or passwords. Deploy credentials live in
-the GitHub `production` environment ([docs/DEPLOY.md](docs/DEPLOY.md)); the
-site itself needs none.
+Never commit `.env` files, keys or passwords. Deploys need none in the
+repository: the web server pulls verified builds from GitHub with its own
+read-only token ([docs/DEPLOY.md](docs/DEPLOY.md)), and the site itself
+needs no secrets.
+
+Never add a self-hosted runner to this repository; the deploy design
+depends on no workflow code ever running on the web server.

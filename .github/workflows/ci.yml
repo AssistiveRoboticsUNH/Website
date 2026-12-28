@@ -8,9 +8,13 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: Commit, tag or branch to check out (empty means the triggering commit)
+        description: Full commit SHA to check out (empty means the triggering commit)
         type: string
         default: ""
+      release-build:
+        description: Build for production; restores and saves no caches, so nothing from another run ends up in the release
+        type: boolean
+        default: false
     outputs:
       sha:
         description: The commit that was built
@@ -27,6 +31,8 @@ env:
 jobs:
   verify:
     name: Verify
+    # GitHub-hosted only. The web server has no runner; it pulls finished
+    # builds from Deploy runs on main (docs/DEPLOY.md).
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     # A new push to a pull request cancels its older run; runs on main (and
@@ -47,7 +53,8 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
+          # No npm cache for a production build.
+          cache: ${{ !inputs.release-build && 'npm' || '' }}
 
       - name: Record the commit
         id: meta
@@ -63,6 +70,7 @@ jobs:
         run: npm run lint
 
       - name: Restore the Next.js build cache
+        if: ${{ !inputs.release-build }}
         uses: actions/cache@v6
         with:
           path: .next/cache
@@ -97,6 +105,7 @@ jobs:
 
       - name: Cache the Playwright browser
         id: playwright-cache
+        if: ${{ !inputs.release-build }}
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
