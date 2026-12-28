@@ -43,8 +43,9 @@ server.
    may go live".
 3. **Deploy agent** (`deploy/deploy-agent.sh`, on the server, run every 2
    minutes by `carl-deploy.timer` as the account `carl`). It finds the
-   newest successful Deploy or Roll back run on `main`. For a Deploy run it
-   downloads the `site-build` artifact and checks it (see
+   newest successful Deploy run on `main`. If that run is newer than the
+   last one it handled (higher run id, or a re-run with a higher attempt),
+   it downloads the `site-build` artifact and checks it (see
    [Security model](#security-model)), then `deploy/release.sh deploy`:
    1. copies it into `/srv/carl-website/releases/<commit>/` with
       `rsync --link-dest`, so files unchanged since the live release are
@@ -61,8 +62,9 @@ server.
       release and restarts; otherwise keeps the 5 most recently activated
       releases and deletes the rest.
 
-   Each run is handled once. A failed deploy is retried by pushing a fix or
-   running Deploy again.
+   Each run is handled once, and the agent only ever moves forward to a
+   newer run; it never rolls back on its own. A failed deploy is retried by
+   pushing a fix, running Deploy again, or re-running the Deploy run.
 4. **Deploy check** (`.github/workflows/deploy-check.yml`, GitHub-hosted).
    After each successful Deploy run it waits up to 15 minutes for the
    public site to serve that build, and fails (GitHub emails whoever
@@ -123,9 +125,17 @@ Before the agent uses a build it checks:
   release;
 - the build's own commit (its `RELEASE` file) is a full SHA on `main`.
 
-A Roll back run is accepted on the same terms (`rollback.yml`,
-`workflow_dispatch`, `main`, success) and only for a title of the form
-`Roll back to previous` or `Roll back to <full SHA>`.
+The tarball is listed into files before anything is extracted (so a
+failing `tar` stops the agent), entries other than files, folders and
+links are refused, as are `..` and absolute paths, and after extraction
+(without the archive's owners or permissions) every link must be relative
+and resolve inside the release.
+
+**Going back is deliberate.** Nothing on GitHub can make the server switch
+to an older release. A rollback is a command run on the server
+([Rolling back](#rolling-back)); an older commit can also be redeployed
+on purpose through a new Deploy run with `ref`, which is a newer run and
+goes through all the checks above.
 
 Other points:
 
@@ -385,15 +395,9 @@ not be required checks.
 
 ## Rolling back
 
-**From GitHub:** Actions → **Roll back** → Run workflow on `main`. Leave
-`release` empty to go back to the release that was live before the current
-one, or enter the full commit SHA of one of the last 5 deployed releases.
-The run only records the request; the agent switches within about 2
-minutes and runs the same health and public checks. Nothing is rebuilt.
-Also revert the bad commit on `main` (`git revert <sha>` in a pull
-request), or the next deploy brings it back.
-
-**On the server**, at any time:
+On the server (campus network or VPN), as root or with sudo. It switches
+to a release still on the server (one of the last 5 activated), restarts,
+and runs the same health and public checks; nothing is rebuilt:
 
 ```bash
 sudo -u carl /usr/local/libexec/carl-website/release.sh list
@@ -401,7 +405,11 @@ sudo -u carl /usr/local/libexec/carl-website/release.sh rollback            # pr
 sudo -u carl /usr/local/libexec/carl-website/release.sh rollback <commit>
 ```
 
-The agent does not undo a manual rollback; the next Deploy run replaces it.
+The agent does not undo a rollback: it only deploys a Deploy run newer than
+the last one it handled. Also revert the bad commit on `main`
+(`git revert <sha>` in a pull request); that merge is the next Deploy run.
+Without server access, the same pull request is the way back: the revert
+builds and deploys like any change.
 
 ---
 

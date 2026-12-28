@@ -79,7 +79,7 @@ scripts/
   check-links.mjs    internal link check over a running server
   assemble-standalone.mjs, serve-standalone.mjs   build packaging and preview
 deploy/              deploy agent, release script, systemd units, sudoers rule, Apache vhost
-.github/             CI, deploy, rollback, deploy-check and uptime workflows, templates, Dependabot
+.github/             CI, deploy, deploy-check and uptime workflows, templates, Dependabot
 ```
 
 ## How content becomes pages
