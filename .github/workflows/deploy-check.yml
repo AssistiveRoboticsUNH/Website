@@ -1,0 +1,51 @@
+name: Deploy check
+
+# After a successful Deploy run on main, waits until the public site serves
+# that build (the deploy agent on the server picks it up within a few
+# minutes) and fails if it does not within 15 minutes. GitHub-hosted; it only
+# reads the artifact and the public site.
+on:
+  workflow_run:
+    workflows: [Deploy]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  live:
+    name: Wait for the site to serve the build
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      vars.SKIP_PUBLIC_CHECK != 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://carl.cs.unh.edu' }}
+    steps:
+      - name: Download the build
+        uses: actions/download-artifact@v8
+        with:
+          name: site-build
+          path: ${{ runner.temp }}
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Wait for the public site
+        run: |
+          tar -xzf "$RUNNER_TEMP/site-build.tar.gz" -C "$RUNNER_TEMP" ./.next/BUILD_ID ./RELEASE
+          build_id="$(cat "$RUNNER_TEMP/.next/BUILD_ID")"
+          release="$(cat "$RUNNER_TEMP/RELEASE")"
+          echo "Waiting for ${SITE_URL} to serve ${release} (build ${build_id})"
+          for _ in $(seq 1 45); do
+            if curl -fs --max-time 15 "${SITE_URL%/}/" | grep -qF "$build_id"; then
+              echo "### Live" >> "$GITHUB_STEP_SUMMARY"
+              echo "Commit \`${release}\` is live at ${SITE_URL}." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::${SITE_URL} does not serve ${release} after 15 minutes. A newer deploy may have replaced it; otherwise check 'journalctl -u carl-deploy' on the server."
+          exit 1

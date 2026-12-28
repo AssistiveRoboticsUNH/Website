@@ -1,0 +1,14 @@
+# Runs the deploy agent every 2 minutes. Install as
+# /etc/systemd/system/carl-deploy.timer, then
+#   systemctl daemon-reload && systemctl enable --now carl-deploy.timer
+
+[Unit]
+Description=Check GitHub for a new CARL Lab website build every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitInactiveSec=2min
+RandomizedDelaySec=15s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,27 @@
+# Deploy agent: pulls the newest verified build from GitHub and puts it live
+# (deploy-agent.sh). Started by carl-deploy.timer. Install as
+# /etc/systemd/system/carl-deploy.service (docs/DEPLOY.md). Logs:
+#   journalctl -u carl-deploy
+#
+# Runs as the deploy account carl, which owns /srv/carl-website and may run
+# only `systemctl restart carl-website` through sudo. NoNewPrivileges is not
+# set because that restart goes through sudo.
+
+[Unit]
+Description=CARL Lab website deploy agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=carl
+Group=carl
+ExecStart=/usr/local/libexec/carl-website/deploy-agent.sh
+TimeoutStartSec=15min
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/srv/carl-website
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true

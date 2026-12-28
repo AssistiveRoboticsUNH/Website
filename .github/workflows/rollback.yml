@@ -1,99 +1,36 @@
 name: Roll back
 
+# Records a rollback request; it does not touch the server. The deploy agent
+# on the server (deploy/deploy-agent.sh) acts on the newest successful run of
+# this workflow on main, reading the target from the run title, and switches
+# to that release if it is still on the server. Check the result on the site
+# or with `journalctl -u carl-deploy` on the server.
+run-name: Roll back to ${{ inputs.release || 'previous' }}
+
 on:
   workflow_dispatch:
     inputs:
       release:
-        description: Release (full commit SHA) already on the server to switch to. Empty means the release that was live before the current one. Run with "list" to only print the releases.
+        description: Full commit SHA of a release still on the server (one of the last 5 deployed). Empty means the release that was live before the current one.
         required: false
         default: ""
-
-# Shares the deploy queue, so a rollback never overlaps a deploy.
-concurrency:
-  group: deploy-production
-  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
-  rollback:
-    name: Roll back production
+  request:
+    name: Request a rollback
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    environment:
-      name: production
-      url: ${{ vars.SITE_URL || 'https://carl.cs.unh.edu' }}
-    env:
-      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-      DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || vars.DEPLOY_PORT || '22' }}
-      RESTART_CMD: ${{ secrets.DEPLOY_RESTART_CMD || vars.DEPLOY_RESTART_CMD || 'sudo systemctl restart carl-website' }}
-      APP_PORT: ${{ vars.APP_PORT || '3002' }}
-      SITE_URL: ${{ vars.SITE_URL || 'https://carl.cs.unh.edu' }}
-      TARGET: ${{ inputs.release }}
+    timeout-minutes: 5
     steps:
-      - name: Check the deploy settings
-        id: config
+      - name: Check the release name
+        env:
+          RELEASE: ${{ inputs.release }}
         run: |
-          missing=()
-          for name in DEPLOY_HOST DEPLOY_USER DEPLOY_PATH DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS; do
-            [ -n "${!name}" ] || missing+=("$name")
-          done
-          if [ "${#missing[@]}" -gt 0 ]; then
-            echo "::notice title=Rollback skipped::The production environment is missing ${missing[*]}. See docs/DEPLOY.md."
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=true" >> "$GITHUB_OUTPUT"
+          if [ -n "$RELEASE" ] && ! [[ "$RELEASE" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]]; then
+            echo "::error::'release' must be a full commit SHA (lower case) or empty."
+            exit 1
           fi
-
-      - name: Check out (for the deploy scripts)
-        if: steps.config.outputs.ready == 'true'
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          sparse-checkout: deploy
-
-      - name: Set up SSH
-        if: steps.config.outputs.ready == 'true'
-        run: |
-          install -d -m 700 ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts_deploy
-          cat > ~/.ssh/config <<CONFIG
-          Host deploy-target
-            HostName ${DEPLOY_HOST}
-            User ${DEPLOY_USER}
-            Port ${DEPLOY_PORT}
-            IdentityFile ~/.ssh/deploy_key
-            IdentitiesOnly yes
-            UserKnownHostsFile ~/.ssh/known_hosts_deploy
-            StrictHostKeyChecking yes
-            BatchMode yes
-            ConnectTimeout 20
-          CONFIG
-          chmod 600 ~/.ssh/config
-
-      - name: Releases on the server
-        if: steps.config.outputs.ready == 'true'
-        run: bash deploy/run-remote.sh list | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Switch release
-        if: steps.config.outputs.ready == 'true' && inputs.release != 'list'
-        run: bash deploy/run-remote.sh rollback ${TARGET:+"$TARGET"}
-
-      - name: Check the live site
-        if: steps.config.outputs.ready == 'true' && inputs.release != 'list'
-        run: |
-          status=0
-          for path in / /research /sitemap.xml; do
-            url="${SITE_URL%/}${path}"
-            code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 15 --retry 5 --retry-all-errors --retry-delay 5 "$url" || true)"
-            echo "${code} ${url}"
-            [ "$code" = "200" ] || status=1
-          done
-          exit "$status"
+          echo "The server switches to ${RELEASE:-the previous release} within about 2 minutes." >> "$GITHUB_STEP_SUMMARY"

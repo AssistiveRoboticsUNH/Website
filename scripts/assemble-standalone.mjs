@@ -32,8 +32,10 @@ for (const [from, to] of copies) {
   fs.cpSync(from, to, { recursive: true });
 }
 
-// Record which commit this build is, so the server shows what is live.
-const commit = process.env.GITHUB_SHA ?? process.env.RELEASE_ID;
+// Record which commit this build is; the deploy agent reads it. RELEASE_ID
+// comes first: a redeploy of an older commit builds that commit while
+// GITHUB_SHA is still the tip of main.
+const commit = process.env.RELEASE_ID ?? process.env.GITHUB_SHA;
 if (commit) fs.writeFileSync(path.join(standalone, "RELEASE"), `${commit}\n`);
 
 console.log(`Standalone server assembled in ${path.relative(root, standalone)}/`);

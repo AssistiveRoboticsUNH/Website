@@ -1,9 +1,11 @@
-# systemd unit for the site. Install as /etc/systemd/system/carl-website.service,
-# then: sudo systemctl daemon-reload && sudo systemctl enable --now carl-website
+# The site. Install as /etc/systemd/system/carl-website.service, then
+#   systemctl daemon-reload && systemctl enable carl-website
+# (docs/DEPLOY.md). The first deploy starts it.
 #
-# Replace /srv/carl-website with DEPLOY_PATH and "carl" with the deploy
-# account. The unit runs whatever release current/ points at; the deploy
-# switches that link and restarts the service.
+# It runs whatever release /srv/carl-website/current points at, as the
+# account carl-web, which can read the releases (owned by the deploy
+# account carl) but write only the image cache. Check the hardening with
+#   systemd-analyze security carl-website
 
 [Unit]
 Description=CARL Lab website (Next.js)
@@ -11,27 +13,49 @@ After=network.target
 
 [Service]
 Type=simple
-User=carl
-Group=carl
+User=carl-web
+Group=carl-web
 WorkingDirectory=/srv/carl-website/current
 ExecStart=/usr/bin/node /srv/carl-website/current/server.js
 Environment=NODE_ENV=production
-# Must match the APP_PORT repository variable and the reverse proxy.
+# Must match APP_PORT in /etc/carl-website/deploy.conf and the Apache proxy.
 Environment=PORT=3002
-# Listen on loopback only; the reverse proxy is the public entry point.
+# Listen on loopback only; Apache is the public entry point.
 Environment=HOSTNAME=127.0.0.1
-# Optional settings and secrets; the deploy also copies it into each release.
-EnvironmentFile=-/srv/carl-website/shared/.env
+Environment=NEXT_TELEMETRY_DISABLED=1
+# Optional settings (none needed today); read by systemd, root-owned.
+EnvironmentFile=-/etc/carl-website/site.env
 Restart=on-failure
 RestartSec=5
 
-# Hardening. The app only writes its image cache (shared/cache).
+# Hardening. The only writable path is the image cache.
 NoNewPrivileges=true
 PrivateTmp=true
+PrivateDevices=true
+PrivateUsers=true
 ProtectSystem=strict
-ReadWritePaths=/srv/carl-website/shared
-# Remove this line if DEPLOY_PATH is under /home.
 ProtectHome=true
+ProtectProc=invisible
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+# AF_NETLINK: Node lists network interfaces at start-up.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@debug @mount @privileged @reboot @swap @cpu-emulation @obsolete
+ReadWritePaths=/srv/carl-website/shared/cache
+UMask=0027
+# Not set on purpose: MemoryDenyWriteExecute (V8 compiles code at run time)
+# and ProcSubset=pid (Node and sharp read /proc/cpuinfo and /proc/stat).
 
 [Install]
 WantedBy=multi-user.target

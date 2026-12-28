@@ -1,310 +1,443 @@
 # Deploying the site
 
-The site runs as a small Node.js server on the UNH Computer Science web
-server, behind the department's web server (Apache or nginx), which handles
-HTTPS. GitHub Actions builds every commit to `main`, checks it, copies it to
-the server over SSH and switches the live site to it. Nobody deploys by hand.
+The site runs as a small Node.js server on the lab's web server,
+carl.cs.unh.edu (Fedora Linux, UNH Computer Science), behind Apache, which
+handles HTTPS. Every commit to `main` is built and checked on GitHub's
+runners. A **deploy agent on the server** asks GitHub every 2 minutes
+whether there is a new verified build, downloads it, checks where it came
+from and puts it live. Nobody deploys by hand.
+
+The server makes only outbound HTTPS calls. SSH is closed outside the
+campus network, and nothing on GitHub can reach in or run commands on the
+server.
 
 - [How a deploy works](#how-a-deploy-works)
-- [What to ask UNH IT](#what-to-ask-unh-it)
-- [Server prerequisites](#server-prerequisites)
+- [Security model](#security-model)
 - [First-time server setup](#first-time-server-setup)
-- [GitHub setup: secrets and variables](#github-setup-secrets-and-variables)
+- [GitHub settings](#github-settings)
+- [First deploy and the switch from WordPress](#first-deploy-and-the-switch-from-wordpress)
+- [Going back to WordPress](#going-back-to-wordpress)
 - [Branch protection](#branch-protection)
 - [Rolling back](#rolling-back)
 - [Redeploying an older commit](#redeploying-an-older-commit)
+- [Uptime monitoring](#uptime-monitoring)
 - [Troubleshooting](#troubleshooting)
 
 ---
 
 ## How a deploy works
 
-1. **Checks** (`.github/workflows/ci.yml`, job **Verify**). On every pull
-   request and every push to `main`: `npm ci`, typecheck, lint, then
-   `npm run build`. The build loads every file in `content/` and stops on a
-   missing or invalid field, so it is also the content check. The production
-   server is then started on port 3002 and checked twice: an internal link
-   check (`npm run check:links`: every same-site link, image and asset
-   answers 200, every `#fragment` target exists, unknown paths get the 404
-   page) and the layout audit (`npm run audit:layout`, in Playwright's
-   Chromium). The built server is uploaded as the `site-build` artifact.
-2. **Deploy** (`.github/workflows/deploy.yml`). On a push to `main`, or run
-   by hand. It runs the same Verify job through `workflow_call`, then the
-   **Deploy to production** job, in the GitHub `production` environment:
-   1. Downloads the `site-build` artifact built and checked moments before.
-   2. Copies it with `rsync` to a new folder, `DEPLOY_PATH/releases/<commit>/`.
-      Files unchanged since the live release are hard-linked to it, not sent
-      again. The live site is untouched while this runs.
-   3. Over SSH (`deploy/remote.sh`): copies `shared/.env` into the release if
-      there is one, links the image cache to `shared/cache`, then points
-      `DEPLOY_PATH/current` at the new release in one atomic rename and runs
-      the restart command.
-   4. Health check on the server: `http://127.0.0.1:APP_PORT/` must answer
-      200 with the new release's build ID in the page within 60 seconds. An
-      old process still holding the port does not pass. If the check fails,
-      `current` is switched back to the previous release, the service is
-      restarted, and the job fails.
-   5. Checks the public site: `/`, `/research` and `/sitemap.xml` at
-      `SITE_URL` must answer 200. If not, it rolls back the same way and fails.
-   6. Keeps the 5 most recently activated releases and deletes the rest.
+1. **Checks** (`.github/workflows/ci.yml`, job **Verify**, GitHub's
+   `ubuntu-24.04` runners). On every pull request and every push to `main`:
+   `npm ci`, typecheck, lint, then `npm run build`. The build loads every
+   file in `content/` and stops on a missing or invalid field, so it is also
+   the content check. The production server is then started on port 3002
+   and checked with the internal link check (`npm run check:links`) and the
+   layout audit (`npm run audit:layout`). The assembled server
+   (`.next/standalone` with `.next/static`, `public/` and a `RELEASE` file
+   naming the commit) is uploaded as the `site-build` artifact.
+2. **Deploy** (`.github/workflows/deploy.yml`, GitHub-hosted). On a push to
+   `main`, or run by hand from `main`. The first job resolves the commit to
+   a full SHA and checks that it is on `main`; then Verify builds that
+   commit with no caches restored or saved. A green run means "this build
+   may go live".
+3. **Deploy agent** (`deploy/deploy-agent.sh`, on the server, run every 2
+   minutes by `carl-deploy.timer` as the account `carl`). It finds the
+   newest successful Deploy or Roll back run on `main`. For a Deploy run it
+   downloads the `site-build` artifact and checks it (see
+   [Security model](#security-model)), then `deploy/release.sh deploy`:
+   1. copies it into `/srv/carl-website/releases/<commit>/` with
+      `rsync --link-dest`, so files unchanged since the live release are
+      hard links to it; the live site is untouched meanwhile;
+   2. links the image cache to `shared/cache`, points
+      `/srv/carl-website/current` at the new release in one atomic rename
+      and runs `sudo systemctl restart carl-website`;
+   3. health check: `http://127.0.0.1:3002/` must answer 200 with the new
+      release's build ID in the page within 60 seconds (an old process
+      still holding the port does not pass);
+   4. public check: `/`, `/research` and `/sitemap.xml` at `SITE_URL` must
+      answer 200;
+   5. if either check fails, switches `current` back to the previous
+      release and restarts; otherwise keeps the 5 most recently activated
+      releases and deletes the rest.
 
-   If the deploy secrets are not set, the job ends green with a "Deploy
-   skipped" notice, so the repository works before the server is ready.
+   Each run is handled once. A failed deploy is retried by pushing a fix or
+   running Deploy again.
+4. **Deploy check** (`.github/workflows/deploy-check.yml`, GitHub-hosted).
+   After each successful Deploy run it waits up to 15 minutes for the
+   public site to serve that build, and fails (GitHub emails whoever
+   started the run) if it does not.
 
-Deploys never overlap: they share the `deploy-production` concurrency
-group, and a running deploy is never cancelled. If several commits land
-while a deploy runs, GitHub keeps only the newest waiting run, which
-contains all of them.
+If the server is down, nothing is lost: when the agent runs again it
+deploys the newest successful build.
 
 ### What is on the server
 
 ```
-DEPLOY_PATH/
-  current -> releases/<commit>   what the service runs
-  releases/<commit>/             one complete server per deployed commit:
-    server.js                    the Next.js standalone server
-    .next/                       compiled pages; .next/cache links to shared/cache
-    node_modules/                only the packages the server needs (with sharp)
-    public/                      images and other static files
-    RELEASE                      the commit it was built from
-  shared/
-    .env                         optional environment settings (never in git)
-    cache/                       Next.js image cache, kept across releases
-  releases.log                   "<UTC time> <commit>" for every activation
+/srv/carl-website/                 owner carl (deploy account)
+  current -> releases/<commit>     what the service runs
+  releases/<commit>/               one complete server per deployed commit
+  shared/cache/                    Next.js image cache; owner carl-web
+  releases.log                     "<UTC time> <commit>" for every activation
+  agent.state                      id of the last workflow run handled
+/usr/local/libexec/carl-website/   release.sh, deploy-agent.sh (root-owned)
+/etc/carl-website/                 deploy.conf, github-token (root-owned)
+/etc/systemd/system/               carl-website.service, carl-deploy.service, carl-deploy.timer
+/etc/sudoers.d/carl-website        lets carl run `systemctl restart carl-website`
 ```
+
+Two accounts: **`carl`** deploys (owns the releases, runs the agent, may
+restart the service and nothing else as root) and **`carl-web`** runs the
+site (reads the releases, writes only `shared/cache`, heavily sandboxed by
+the unit).
 
 ### Build platform
 
-The release contains compiled native code: `sharp`, which resizes images,
-ships a prebuilt binary per platform, and the build runs on GitHub's
-`ubuntu-24.04` runners (Linux x64, glibc). The server must therefore be
-**Linux x64 with glibc** (Ubuntu, Debian, RHEL, Rocky, Fedora and the like;
-not Alpine) running the **same Node.js major version as `.nvmrc`** (22).
-If the server is ARM (aarch64), change `runs-on` in `ci.yml` to
-`ubuntu-24.04-arm`. For the minimum glibc version, see sharp's
-[install page](https://sharp.pixelplumbing.com/install).
+The release contains native code (`sharp`) built on `ubuntu-24.04` (Linux
+x64, glibc). The server is Fedora x64 with Node.js 22 at `/usr/bin/node`,
+matching `.nvmrc`. If either changes, change `runs-on` in `ci.yml` or
+`.nvmrc` to match.
 
 ---
 
-## What to ask UNH IT
+## Security model
 
-Send these questions before the first deploy:
+**The server never runs code from GitHub Actions.** An earlier design used
+a self-hosted runner on the server with a job-started hook as an
+allow-list. That was dropped: the hook runs as part of the job, and
+GitHub's documentation does not promise that its failure stops steps marked
+`if: always()`, so a workflow pushed to any branch could have reached the
+server. Now the server pulls, and only data comes down: a build artifact
+and a few API answers. The scripts that act on them are installed by root
+from this repository and are not writable by the deploy account.
 
-1. **SSH access.** Can the lab have an account (for example `carl`) that
-   accepts SSH key login from GitHub Actions? GitHub's runners use changing
-   IP addresses
-   ([published list](https://api.github.com/meta), the `actions` key); if
-   SSH is only open on the campus network or VPN, we need either an
-   exception for those ranges or a self-hosted runner on campus.
-   What host name and port should we use?
-2. **Node.js.** Is Node.js 22 installed, or may we install it (system
-   package, NodeSource, or nvm in the lab account)? What OS and CPU
-   architecture is the server (`uname -m`, `cat /etc/os-release`)?
-3. **Running the service.** May we install a systemd service
-   (`deploy/carl-website.service`) and a sudoers rule that lets the lab
-   account run only `systemctl restart carl-website`
-   (`deploy/sudoers-carl-website`)? If not, may we run it with pm2 or a
-   user-level systemd service (needs `loginctl enable-linger`)?
-4. **Port.** Which local port may the server listen on (we default to
-   3002, on 127.0.0.1 only)?
-5. **Reverse proxy and HTTPS.** Does carl.cs.unh.edu go through Apache or
-   nginx, and can it proxy to `http://127.0.0.1:3002` (examples in
-   `deploy/apache-carl-website.conf` and `deploy/nginx-carl-website.conf`)?
-   Who manages the TLS certificate? Does the current WordPress site need to
-   be archived first?
-6. **Folder.** Where should the site live (for example `/srv/carl-website`)?
-   It needs about 300 MB at most for 5 releases (about 55 MB each, less when files are shared between releases), plus the image cache. Is `rsync` installed?
-7. **Backups and monitoring.** Is the folder backed up, and do they monitor
-   the service? Neither is required: every release can be rebuilt from git.
+Before the agent uses a build it checks:
 
----
+- the run is of `.github/workflows/deploy.yml`, event `push` or
+  `workflow_dispatch`, branch `main`, conclusion `success`;
+- the run's commit is on `main` (compare API), so the workflow that
+  produced the artifact is the reviewed one on `main`, not one from a
+  branch or a tag named `main`;
+- the artifact's SHA-256 matches the digest GitHub recorded at upload;
+- the tarball holds only files, folders and links that stay inside the
+  release;
+- the build's own commit (its `RELEASE` file) is a full SHA on `main`.
 
-## Server prerequisites
+A Roll back run is accepted on the same terms (`rollback.yml`,
+`workflow_dispatch`, `main`, success) and only for a title of the form
+`Roll back to previous` or `Roll back to <full SHA>`.
 
-- Linux x64 with glibc (see [Build platform](#build-platform)).
-- Node.js 22 (`node -v`), at the path the service uses (`/usr/bin/node` in
-  the example unit; adjust if it is elsewhere, e.g. under nvm).
-- `rsync`, `bash`, and `curl` or `wget`.
-- An SSH account that owns `DEPLOY_PATH`.
-- A reverse proxy (Apache or nginx) that terminates HTTPS and forwards to the
-  Node port.
+Other points:
+
+- **Settings are values, not commands.** The paths and the restart command
+  are fixed in `release.sh`; `/etc/carl-website/deploy.conf` (root-owned)
+  holds a port, an address, a flag and a count, each checked against a
+  pattern. Workflow inputs (`ref`, `release`) go through environment
+  variables and are validated; none is interpolated into a script.
+- **The token is read-only.** A fine-grained token for this repository
+  only, with Actions: read, Contents: read and Metadata: read. It is stored
+  in `/etc/carl-website/github-token`, owned by root, readable by `carl`.
+  Whoever holds it can read the repository, nothing more.
+- **Artifact attestations** (`actions/attest-build-provenance`) would add
+  a signature on the build, but GitHub offers them for private
+  repositories only on GitHub Enterprise Cloud; the organization is on the
+  free plan. If the repository is made public, add an attestation step to
+  Deploy and `gh attestation verify --repo AssistiveRoboticsUNH/Website
+  --signer-workflow AssistiveRoboticsUNH/Website/.github/workflows/deploy.yml`
+  to the agent.
+- **Fork pull requests** only ever run `ci.yml` on GitHub's runners and
+  cannot produce a Deploy run on `main`. If the repository is ever made
+  public, set Settings → Actions → General → Fork pull request workflows
+  to **Require approval for all external contributors**. Never add a
+  self-hosted runner for this repository.
+- **Merging is deploying.** Anyone who can merge to `main` can put code on
+  the server. Keep branch protection on (below).
 
 ---
 
 ## First-time server setup
 
-The examples use `/srv/carl-website` as `DEPLOY_PATH`, `carl` as the
-account and `3002` as the port. Substitute the real values in every file.
+As root (`sudo -i`). Already done: the account `carl` with a home
+directory, and `/srv/carl-website/{releases,shared/cache}` owned by `carl`.
 
-1. **Make a deploy key** on your own machine (not on the server). It is used
-   only by GitHub Actions:
-
-   ```bash
-   ssh-keygen -t ed25519 -N "" -C "carl-website deploy" -f carl_website_deploy_key
-   ```
-
-   This writes `carl_website_deploy_key` (private: goes into the
-   `DEPLOY_SSH_KEY` secret) and `carl_website_deploy_key.pub` (public: goes
-   on the server). Delete both local files after setup. Both names are
-   ignored by git.
-
-2. **Authorize the key** on the server for the deploy account. Restricting
-   it to no port forwarding and no agent forwarding is optional but cheap:
+1. **Get the files.** The repository is private: clone it with your GitHub
+   user name and a token as the password, or copy the `deploy/` folder from
+   a campus machine with `scp`.
 
    ```bash
-   # on the server, as the deploy account
-   mkdir -p ~/.ssh && chmod 700 ~/.ssh
-   echo 'no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... carl-website deploy' >> ~/.ssh/authorized_keys
-   chmod 600 ~/.ssh/authorized_keys
+   git clone https://github.com/AssistiveRoboticsUNH/Website.git /root/carl-website-src
+   cd /root/carl-website-src
    ```
 
-3. **Record the server's host key** for `DEPLOY_KNOWN_HOSTS`. From a trusted
-   network:
+2. **Packages and the site account:**
 
    ```bash
-   ssh-keyscan -p 22 -t ed25519,rsa,ecdsa carl.cs.unh.edu
+   dnf install -y jq unzip rsync curl
+   useradd --system --no-create-home --home-dir / --shell /sbin/nologin carl-web
+   chown carl:carl /srv/carl-website /srv/carl-website/releases /srv/carl-website/shared
+   chmod 755 /srv/carl-website /srv/carl-website/releases /srv/carl-website/shared
+   chown carl-web:carl-web /srv/carl-website/shared/cache
+   chmod 750 /srv/carl-website/shared/cache
    ```
 
-   Compare the fingerprint with what UNH IT reports (or with
-   `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` run on the server).
-   Copy all the printed lines into the secret. With a non-default port the
-   lines start with `[host]:port`, which is what SSH expects.
-
-4. **Create the folders:**
+3. **Back up the web server configuration** (to go back to WordPress):
 
    ```bash
-   sudo mkdir -p /srv/carl-website/releases /srv/carl-website/shared/cache
-   sudo chown -R carl:carl /srv/carl-website
+   mkdir -p /root/httpd-backup
+   cp -a /etc/httpd/conf /etc/httpd/conf.d /root/httpd-backup/
    ```
 
-5. **Optional environment file**, `/srv/carl-website/shared/.env`
-   (`chmod 600`). The site needs no secrets today; this is where any future
-   one goes. The service reads it, and each release gets a copy.
-
-6. **Install the service** (systemd, the default):
+4. **Scripts, settings, units, sudoers rule:**
 
    ```bash
-   sudo cp deploy/carl-website.service /etc/systemd/system/
-   sudo visudo -f /etc/sudoers.d/carl-website   # paste deploy/sudoers-carl-website
-   sudo systemctl daemon-reload
-   sudo systemctl enable carl-website
+   install -d -o root -g root -m 755 /usr/local/libexec/carl-website /etc/carl-website
+   install -o root -g root -m 755 deploy/release.sh deploy/deploy-agent.sh /usr/local/libexec/carl-website/
+   install -o root -g root -m 644 deploy/deploy.conf.example /etc/carl-website/deploy.conf
+   sed -i 's/^SKIP_PUBLIC_CHECK=.*/SKIP_PUBLIC_CHECK=true/' /etc/carl-website/deploy.conf   # until Apache is switched
+   install -o root -g root -m 644 deploy/carl-website.service deploy/carl-deploy.service \
+     deploy/carl-deploy.timer /etc/systemd/system/
+   install -o root -g root -m 440 deploy/sudoers-carl-website /etc/sudoers.d/carl-website
+   visudo -cf /etc/sudoers.d/carl-website                    # must print "parsed OK"
+   systemctl daemon-reload
+   systemd-analyze verify /etc/systemd/system/carl-website.service /etc/systemd/system/carl-deploy.service
+   systemctl enable carl-website
    ```
 
-   Do not start it yet: `current` does not exist until the first deploy,
-   and the first deploy's restart starts it.
+   Do not start `carl-website` yet: `current` does not exist until the
+   first deploy, whose restart starts it.
 
-   Without sudo, use pm2 (`deploy/ecosystem.config.cjs`) or a user unit:
-   put the same unit in `~/.config/systemd/user/`, drop `User`, `Group` and
-   `ProtectHome`, change `WantedBy` to `default.target`, ask IT for
-   `loginctl enable-linger carl`, and set `DEPLOY_RESTART_CMD` to
-   `systemctl --user restart carl-website`.
+5. **The token.** On GitHub: your avatar → Settings → Developer settings →
+   Personal access tokens → Fine-grained tokens → Generate new token.
+   Resource owner **AssistiveRoboticsUNH**, repository access **Only select
+   repositories → Website**, permissions **Actions: Read-only** and
+   **Contents: Read-only** (Metadata: Read-only is added by itself), the
+   longest expiry the organization allows. An organization owner may have
+   to approve it. Then on the server:
 
-7. **Reverse proxy.** Give IT `deploy/apache-carl-website.conf` or
-   `deploy/nginx-carl-website.conf`. Next.js already sends long-lived cache
-   headers for `/_next/static/` and compresses responses itself.
+   ```bash
+   install -o root -g carl -m 640 /dev/null /etc/carl-website/github-token
+   read -rs -p 'Token: ' t && printf '%s\n' "$t" > /etc/carl-website/github-token && unset t
+   ```
 
-8. **Add the GitHub secrets** (next section) and run **Deploy** from the
-   Actions tab (Run workflow, `main`). Watch the job; afterwards,
-   `systemctl status carl-website` on the server should show it running
-   from `/srv/carl-website/current/server.js`.
+   Put a reminder in the calendar for the expiry date; when it lapses the
+   agent logs `401` and Deploy check fails. Replace the file's content with
+   a new token, nothing else changes.
+
+6. **Start the agent:**
+
+   ```bash
+   systemctl enable --now carl-deploy.timer
+   systemctl start carl-deploy.service       # run once now
+   journalctl -u carl-deploy -n 50 --no-pager
+   ```
+
+   It deploys the newest successful Deploy run on `main` at once, even
+   before the pull request that adds this setup is merged (that build is
+   the same site). Expect "Release <commit> is live." and
+   "Public check skipped".
+
+7. **Check the service and its sandbox:**
+
+   ```bash
+   systemctl status carl-website
+   curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3002/       # 200
+   systemd-analyze security carl-website
+   ```
+
+   The hardening lines in `carl-website.service` were chosen for Node, but
+   could not be tested on this Fedora version before. If the service does
+   not start, `journalctl -u carl-website -n 50` names the cause; most
+   likely `SystemCallFilter` (look for `SIGSYS`) or `PrivateUsers`. Comment
+   out that line, then `systemctl daemon-reload && systemctl restart
+   carl-website`, and tell the maintainers so the file can be fixed.
 
 ---
 
-## GitHub setup: secrets and variables
+## GitHub settings
 
-Create the environment: repository **Settings → Environments → New
-environment → `production`**. Optionally add "Required reviewers" (every
-deploy then waits for approval) and limit "Deployment branches" to `main`.
-Add these as **environment secrets** of `production`:
+1. **Repository variables** (Settings → Secrets and variables → Actions →
+   Variables). Used only by the GitHub-side checks; the server's settings
+   are in `/etc/carl-website/deploy.conf`.
 
-| Secret | Required | Value |
-|---|---|---|
-| `DEPLOY_HOST` | yes | Server host name, e.g. `carl.cs.unh.edu` or the internal SSH host IT gives you |
-| `DEPLOY_USER` | yes | The SSH account, e.g. `carl` |
-| `DEPLOY_PATH` | yes | Absolute path of the site folder, e.g. `/srv/carl-website` (no trailing slash) |
-| `DEPLOY_SSH_KEY` | yes | The whole private key file `carl_website_deploy_key`, including the `BEGIN` and `END` lines |
-| `DEPLOY_KNOWN_HOSTS` | yes | The `ssh-keyscan` lines from step 3 |
-| `DEPLOY_PORT` | no | SSH port, default `22` |
-| `DEPLOY_RESTART_CMD` | no | Command that restarts the site, default `sudo systemctl restart carl-website`. Can also be a variable |
+   | Variable | Default | Meaning |
+   |---|---|---|
+   | `SITE_URL` | `https://carl.cs.unh.edu` | Public address for Deploy check and Uptime |
+   | `SKIP_PUBLIC_CHECK` | unset | `true` pauses Deploy check and Uptime (before Apache is switched) |
 
-And these as **environment variables** of `production` (not secret):
+2. **Old secrets.** Delete `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH`,
+   `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_PORT` and
+   `DEPLOY_RESTART_CMD` if they were ever added (repository or
+   `production` environment); nothing uses them. The `production`
+   environment is no longer used either.
+3. **No self-hosted runners.** Settings → Actions → Runners should stay
+   empty.
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `SITE_URL` | `https://carl.cs.unh.edu` | Public address used by the live check after a deploy |
-| `APP_PORT` | `3002` | Port the Node server listens on, for the on-server health check. Must match `PORT` in the service |
+The site's own address for canonical links, the sitemap and link previews
+is `SITE.url` in `src/data/site.ts`, not a deploy setting.
 
-With any required secret missing, Deploy and Roll back finish with a
-"skipped" notice instead of failing.
+---
 
-The site's own public address for canonical links, the sitemap and link
-previews is `SITE.url` in `src/data/site.ts`, not a deploy setting; change
-it there if the domain changes.
+## First deploy and the switch from WordPress
+
+WordPress keeps serving carl.cs.unh.edu until Apache is switched, so the
+first deploy only checks the site on the server itself. The WordPress files
+and database stay on disk, untouched.
+
+1. Before merging this setup: `gh variable set SKIP_PUBLIC_CHECK --body
+   true --repo AssistiveRoboticsUNH/Website`, and finish
+   [First-time server setup](#first-time-server-setup). The agent's first
+   run must end with "Release <commit> is live."
+
+2. **Switch Apache** (as root). Find the WordPress HTTPS block:
+
+   ```bash
+   grep -n 'VirtualHost\|ServerName\|DocumentRoot\|SSLCertificate\|Include' /etc/httpd/conf/httpd-le-ssl.conf
+   ```
+
+   In `/etc/httpd/conf/httpd-le-ssl.conf`, replace the whole
+   `<VirtualHost *:443>` block whose `ServerName` is `carl.cs.unh.edu`
+   (from `<VirtualHost *:443>` to its `</VirtualHost>`) with the block in
+   `deploy/apache-carl-website.conf`. Keep the old block's
+   `SSLCertificateFile`, `SSLCertificateKeyFile` and
+   `Include /etc/letsencrypt/options-ssl-apache.conf` lines if they differ,
+   and any `ServerAlias` lines. Leave the other virtual hosts and the
+   port-80 host in `/etc/httpd/conf/httpd.conf` (certbot's redirect to
+   https) as they are.
+
+   In `/etc/httpd/conf.d/ssl.conf`, add this line inside
+   `<VirtualHost _default_:443>`, after its SSL lines, so requests for
+   unknown host names (such as the bare IP address) no longer reach the
+   WordPress DocumentRoot:
+
+   ```apache
+   Redirect permanent / https://carl.cs.unh.edu/
+   ```
+
+   Check and load:
+
+   ```bash
+   apachectl configtest                           # must print "Syntax OK"
+   httpd -S 2>&1 | grep -iE 'carl|default'        # carl.cs.unh.edu on *:443 from httpd-le-ssl.conf
+   systemctl reload httpd
+   ```
+
+3. **Check the public site**, then turn the public checks on:
+
+   ```bash
+   for p in / /research /publications /sitemap.xml; do
+     curl -s -o /dev/null -w "%{http_code} $p\n" "https://carl.cs.unh.edu$p"
+   done                                           # all 200
+   sed -i 's/^SKIP_PUBLIC_CHECK=.*/SKIP_PUBLIC_CHECK=false/' /etc/carl-website/deploy.conf
+   ```
+
+   and on your machine:
+
+   ```bash
+   gh variable delete SKIP_PUBLIC_CHECK --repo AssistiveRoboticsUNH/Website
+   gh workflow run uptime.yml --repo AssistiveRoboticsUNH/Website
+   ```
+
+4. **Certificate renewal still works:**
+
+   ```bash
+   grep -E 'authenticator|webroot' /etc/letsencrypt/renewal/carl.cs.unh.edu.conf
+   certbot renew --dry-run --cert-name carl.cs.unh.edu
+   systemctl list-timers | grep -i certbot
+   ```
+
+   With the `webroot` authenticator the challenge files go to
+   `/var/www/carl.cs.unh.edu/.well-known/acme-challenge/`, which the new
+   virtual host still serves from disk. With the `apache` authenticator
+   certbot adds its own temporary configuration. Fix a failing dry run
+   before the certificate expires (Uptime warns below 14 days).
+
+## Going back to WordPress
+
+As root, restore the backed-up configuration and reload:
+
+```bash
+cp -a /root/httpd-backup/conf/httpd-le-ssl.conf /etc/httpd/conf/httpd-le-ssl.conf
+cp -a /root/httpd-backup/conf.d/ssl.conf /etc/httpd/conf.d/ssl.conf
+apachectl configtest && systemctl reload httpd
+sed -i 's/^SKIP_PUBLIC_CHECK=.*/SKIP_PUBLIC_CHECK=true/' /etc/carl-website/deploy.conf
+```
+
+and `gh variable set SKIP_PUBLIC_CHECK --body true --repo
+AssistiveRoboticsUNH/Website` on your machine. WordPress answers again at
+once; its files and database were never touched. To stop the new site as
+well: `systemctl disable --now carl-deploy.timer carl-website`.
 
 ---
 
 ## Branch protection
 
-Repository **Settings → Branches → Add branch ruleset** (or classic
-"branch protection rule") for `main`:
+Repository **Settings → Branches → Add branch ruleset** for `main`:
 
-- Require a pull request before merging (1 approval is enough for a small
-  lab; 0 also works if people work alone, the checks still gate the merge).
+- Require a pull request before merging.
 - Require status checks to pass, and require branches to be up to date.
-  Required check: **`Verify`** (the job in `ci.yml`; it appears in the list
-  after the workflow has run once on a pull request).
+  Required check: **`Verify`** (the job in `ci.yml`).
 - Block force pushes and deletions.
 
-The Deploy workflow's jobs (`Verify / Verify`, `Deploy to production`) run
-after merging and should not be required checks.
+The Deploy, Deploy check and Uptime workflows run after merging and should
+not be required checks.
 
 ---
 
 ## Rolling back
 
-**Fastest: switch to a release still on the server.** Actions → **Roll
-back** → Run workflow:
+**From GitHub:** Actions → **Roll back** → Run workflow on `main`. Leave
+`release` empty to go back to the release that was live before the current
+one, or enter the full commit SHA of one of the last 5 deployed releases.
+The run only records the request; the agent switches within about 2
+minutes and runs the same health and public checks. Nothing is rebuilt.
+Also revert the bad commit on `main` (`git revert <sha>` in a pull
+request), or the next deploy brings it back.
 
-- Leave `release` empty to go back to the release that was live before the
-  current one.
-- Enter a full commit SHA to switch to that release (it must be one of the
-  last 5 activated; the job prints the list).
-- Enter `list` to only print the releases on the server.
-
-It switches `current`, restarts, and runs the same health and live checks.
-Nothing is rebuilt. The next push to `main` deploys as usual, so also revert
-the bad commit on `main` (a pull request with `git revert <sha>`), or the
-next unrelated change will bring it back.
-
-**By hand on the server**, if GitHub is unavailable:
+**On the server**, at any time:
 
 ```bash
-cd /srv/carl-website
-tail -n 5 releases.log                                   # recent releases
-ln -sfn releases/<commit> current.next && mv -Tf current.next current
-sudo systemctl restart carl-website
+sudo -u carl /usr/local/libexec/carl-website/release.sh list
+sudo -u carl /usr/local/libexec/carl-website/release.sh rollback            # previous release
+sudo -u carl /usr/local/libexec/carl-website/release.sh rollback <commit>
 ```
+
+The agent does not undo a manual rollback; the next Deploy run replaces it.
 
 ---
 
 ## Redeploying an older commit
 
-Actions → **Deploy** → Run workflow on `main`, with `ref` set to the commit
-SHA (or a tag). It builds and checks that commit, then deploys it like any
-other release. Use this when the release you want is no longer on the
-server.
+Actions → **Deploy** → Run workflow on `main`, with `ref` set to a commit
+SHA (or tag) that is on `main`. It builds and checks that commit; the agent
+then deploys it like any other build. Use this when the release you want is
+no longer on the server.
+
+---
+
+## Uptime monitoring
+
+`.github/workflows/uptime.yml` runs every 15 minutes on GitHub's runners
+(outside the campus network) and by hand. It expects 200 from `/`,
+`/research`, `/publications` and `/sitemap.xml` at `SITE_URL`, and a TLS
+certificate valid for at least 14 more days. On failure it opens an issue
+labelled `site-down` (or comments on the open one); once everything passes
+again it closes that issue. It uses only the workflow's own token
+(`issues: write`). GitHub turns scheduled workflows off after 60 days
+without repository activity; re-enable it on the Actions tab if that
+happens. It is paused while `SKIP_PUBLIC_CHECK` is `true`.
 
 ---
 
 ## Troubleshooting
 
+All agent output is in `journalctl -u carl-deploy`; the site's in
+`journalctl -u carl-website`.
+
 | Symptom | Likely cause |
 |---|---|
-| "Deploy skipped" notice | A required secret is missing from the `production` environment, or it was added as a repository secret under a different name |
-| `Host key verification failed` | `DEPLOY_KNOWN_HOSTS` is missing the server's key, or the host or port differs from `DEPLOY_HOST` / `DEPLOY_PORT` |
-| `Permission denied (publickey)` | Public key not in the account's `authorized_keys`, or `DEPLOY_SSH_KEY` is not the matching private key |
-| SSH times out | The server only accepts SSH from the campus network; see question 1 for IT |
-| `sudo: a password is required` | The sudoers rule is missing or names a different `systemctl` path |
-| Health check fails, previous release restored | Check `journalctl -u carl-website -n 50` on the server. Common: wrong Node major version; `PORT` in the unit differs from `APP_PORT`; sharp fails to load (server is not Linux x64 glibc) |
-| On-server check passes, live check fails | The reverse proxy is not forwarding to `APP_PORT`, or `SITE_URL` is wrong |
-| Images fail but pages load | The service cannot write `shared/cache`; check owner and the unit's `ReadWritePaths` |
+| Deploy green, Deploy check red | The agent did not deploy it: read `journalctl -u carl-deploy`. Common: token expired or not approved (`401`/`403`), artifact expired (older than 14 days), timer stopped (`systemctl list-timers carl-deploy.timer`) |
+| `sudo: a password is required` | The sudoers rule is missing or `visudo -cf` failed |
+| Health check fails, previous release restored | `journalctl -u carl-website -n 50`. Common: a hardening line (see setup step 7); `PORT` in the unit differs from `APP_PORT`; Node major version changed |
+| Health passes, public check fails | Apache does not proxy to port 3002 yet (keep `SKIP_PUBLIC_CHECK=true` until the switch), or `SITE_URL` is wrong. `tail /var/log/httpd/carl-website-error.log` |
+| Images fail but pages load | `shared/cache` is not owned by `carl-web` |
+| Certificate warning from Uptime | `certbot renew --dry-run`; check the ACME alias in the virtual host |
