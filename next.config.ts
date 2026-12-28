@@ -2,6 +2,11 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // Keep `next dev` from writing helper files into the repo root.
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
   // A self-contained server in .next/standalone (server.js plus only the
   // node_modules it needs). The deploy copies it with .next/static and public/
   // to the department server; see docs/DEPLOY.md.
