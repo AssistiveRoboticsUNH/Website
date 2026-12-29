@@ -3,6 +3,9 @@ import Link from "next/link";
 import { Container } from "@/components/layout/container";
 import { getResearchAreas } from "@/data/research";
 import { SITE } from "@/data/site";
+import { blurDataURL } from "@/lib/placeholder";
+
+const LAB_PHOTO = "/images/lab/lab-team-2026.jpg";
 
 /**
  * Lab name, one sentence on the work, the join link, the research areas, and
@@ -13,7 +16,8 @@ import { SITE } from "@/data/site";
  *   - xl sets the title, text and areas in 5 columns beside the photo in 7,
  *     the title on the photo's top edge and the area list on its bottom.
  */
-export function Intro() {
+export async function Intro() {
+  const blur = await blurDataURL(LAB_PHOTO);
   return (
     <section className="pt-block pb-section">
       <Container>
@@ -82,12 +86,17 @@ export function Intro() {
           <figure className="row-start-3 mt-block lg:col-span-12 lg:row-start-3 xl:col-span-7 xl:col-start-6 xl:row-span-3 xl:row-start-1 xl:mt-0">
             <div className="relative aspect-[5/4] w-full overflow-hidden rounded-lg bg-fog">
               <Image
-                src="/images/lab/lab-team-2026.jpg"
+                src={LAB_PHOTO}
                 alt="CARL researchers in the lab with Boston Dynamics Spot and a Hello Robot Stretch"
                 fill
                 preload
                 fetchPriority="high"
-                sizes="(min-width: 1280px) 750px, 100vw"
+                // The photo spans the container less its gutters (at most 3rem
+                // each) below xl, and 7 of 12 columns (about 750px) from xl.
+                sizes="(min-width: 1280px) 750px, calc(100vw - 3rem)"
+                placeholder="blur"
+                blurDataURL={blur}
+                style={{ objectFit: "cover" }}
                 className="object-cover"
               />
             </div>
