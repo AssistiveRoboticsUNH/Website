@@ -314,22 +314,37 @@ and database stay on disk, untouched.
    port-80 host in `/etc/httpd/conf/httpd.conf` (certbot's redirect to
    https) as they are.
 
-   In `/etc/httpd/conf.d/ssl.conf`, add this line inside
-   `<VirtualHost _default_:443>`, after its SSL lines, so requests for
-   unknown host names (such as the bare IP address) no longer reach the
-   WordPress DocumentRoot:
+   Then edit `<VirtualHost _default_:443>` in
+   `/etc/httpd/conf.d/ssl.conf`. Before the switch this default host, not
+   the block in `httpd-le-ssl.conf`, was what actually served WordPress
+   (it uses the main DocumentRoot, `/var/www/carl.cs.unh.edu`). It has no
+   `ServerName`, so Apache gives it the machine's host name,
+   carl.cs.unh.edu, and because `conf.d/ssl.conf` is loaded before
+   `httpd-le-ssl.conf` it wins every request for carl.cs.unh.edu. Add a
+   `ServerName` as the first line inside the block, and the redirect after
+   its SSL lines, so that requests for unknown host names (such as the
+   bare IP address) go to the new site instead of WordPress:
 
    ```apache
+   <VirtualHost _default_:443>
+   ServerName default.invalid
+   ...
    Redirect permanent / https://carl.cs.unh.edu/
+   </VirtualHost>
    ```
+
+   Without the `ServerName` line the redirect points carl.cs.unh.edu at
+   itself and browsers show `ERR_TOO_MANY_REDIRECTS`.
 
    Check and load:
 
    ```bash
-   apachectl configtest                           # must print "Syntax OK"
-   httpd -S 2>&1 | grep -iE 'carl|default'        # carl.cs.unh.edu on *:443 from httpd-le-ssl.conf
-   systemctl reload httpd
+   apachectl configtest && systemctl reload httpd   # must print "Syntax OK"
+   httpd -S 2>&1 | grep -iE 'carl|default'
    ```
+
+   `httpd -S` must list `default server default.invalid` for `*:443` and
+   `port 443 namevhost carl.cs.unh.edu` from `httpd-le-ssl.conf`.
 
 3. **Check the public site**, then turn the public checks on:
 
@@ -360,6 +375,24 @@ and database stay on disk, untouched.
    virtual host still serves from disk. With the `apache` authenticator
    certbot adds its own temporary configuration. Fix a failing dry run
    before the certificate expires (Uptime warns below 14 days).
+
+   **Current state (known problem).** certbot uses `authenticator =
+   apache`, which needs the HTTP-01 challenge on port 80. The campus
+   firewall blocks inbound port 80 from the internet, so renewal fails
+   with "Timeout during connect (likely firewall problem)". Two ways out:
+
+   - **Preferred:** ask UNH IT to allow inbound TCP 80 to 132.177.6.56.
+     `certbot renew` then works unattended with no other change.
+   - **Or** switch to the TLS-ALPN-01 challenge on port 443 with
+     [acme.sh](https://github.com/acmesh-official/acme.sh): issue with
+     `--alpn`, with a pre-hook that stops httpd and a post-hook that starts
+     it (about 10 to 20 seconds of downtime per renewal). Use
+     `acme.sh --install-cert` to write the certificate and key to
+     `/etc/httpd/certs/carl.cs.unh.edu/`, point `SSLCertificateFile` and
+     `SSLCertificateKeyFile` in both `httpd-le-ssl.conf` and
+     `conf.d/ssl.conf` there, reload httpd, then remove the certbot
+     lineage (`certbot delete --cert-name carl.cs.unh.edu`) so its timer
+     stops trying.
 
 ## Going back to WordPress
 
@@ -448,4 +481,5 @@ All agent output is in `journalctl -u carl-deploy`; the site's in
 | Health check fails, previous release restored | `journalctl -u carl-website -n 50`. Common: a hardening line (see setup step 7); `PORT` in the unit differs from `APP_PORT`; Node major version changed |
 | Health passes, public check fails | Apache does not proxy to port 3002 yet (keep `SKIP_PUBLIC_CHECK=true` until the switch), or `SITE_URL` is wrong. `tail /var/log/httpd/carl-website-error.log` |
 | Images fail but pages load | `shared/cache` is not owned by `carl-web` |
-| Certificate warning from Uptime | `certbot renew --dry-run`; check the ACME alias in the virtual host |
+| `ERR_TOO_MANY_REDIRECTS` after the switch | The `<VirtualHost _default_:443>` block in `conf.d/ssl.conf` has the redirect but no `ServerName`, so it takes the name carl.cs.unh.edu and redirects to itself. Add `ServerName default.invalid` as its first line, `apachectl configtest && systemctl reload httpd`, and check `httpd -S` (see [the switch](#first-deploy-and-the-switch-from-wordpress)) |
+| Certificate warning from Uptime | `certbot renew --dry-run`; check the ACME alias in the virtual host. A timeout on port 80 is the campus firewall (see step 4 of [the switch](#first-deploy-and-the-switch-from-wordpress)) |
