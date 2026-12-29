@@ -17,6 +17,7 @@ server.
 - [GitHub settings](#github-settings)
 - [First deploy and the switch from WordPress](#first-deploy-and-the-switch-from-wordpress)
 - [Going back to WordPress](#going-back-to-wordpress)
+- [TLS certificate](#tls-certificate)
 - [Branch protection](#branch-protection)
 - [Rolling back](#rolling-back)
 - [Redeploying an older commit](#redeploying-an-older-commit)
@@ -307,10 +308,11 @@ and database stay on disk, untouched.
    In `/etc/httpd/conf/httpd-le-ssl.conf`, replace the whole
    `<VirtualHost *:443>` block whose `ServerName` is `carl.cs.unh.edu`
    (from `<VirtualHost *:443>` to its `</VirtualHost>`) with the block in
-   `deploy/apache-carl-website.conf`. Keep the old block's
-   `SSLCertificateFile`, `SSLCertificateKeyFile` and
-   `Include /etc/letsencrypt/options-ssl-apache.conf` lines if they differ,
-   and any `ServerAlias` lines. Leave the other virtual hosts and the
+   `deploy/apache-carl-website.conf`. Its `SSLCertificateFile` and
+   `SSLCertificateKeyFile` point at `/etc/httpd/certs/carl.cs.unh.edu/`,
+   where acme.sh installs the certificate (see
+   [TLS certificate](#tls-certificate)). Keep any `ServerAlias` lines of
+   the old block. Leave the other virtual hosts and the
    port-80 host in `/etc/httpd/conf/httpd.conf` (certbot's redirect to
    https) as they are.
 
@@ -362,37 +364,10 @@ and database stay on disk, untouched.
    gh workflow run uptime.yml --repo AssistiveRoboticsUNH/Website
    ```
 
-4. **Certificate renewal still works:**
-
-   ```bash
-   grep -E 'authenticator|webroot' /etc/letsencrypt/renewal/carl.cs.unh.edu.conf
-   certbot renew --dry-run --cert-name carl.cs.unh.edu
-   systemctl list-timers | grep -i certbot
-   ```
-
-   With the `webroot` authenticator the challenge files go to
-   `/var/www/carl.cs.unh.edu/.well-known/acme-challenge/`, which the new
-   virtual host still serves from disk. With the `apache` authenticator
-   certbot adds its own temporary configuration. Fix a failing dry run
-   before the certificate expires (Uptime warns below 14 days).
-
-   **Current state (known problem).** certbot uses `authenticator =
-   apache`, which needs the HTTP-01 challenge on port 80. The campus
-   firewall blocks inbound port 80 from the internet, so renewal fails
-   with "Timeout during connect (likely firewall problem)". Two ways out:
-
-   - **Preferred:** ask UNH IT to allow inbound TCP 80 to 132.177.6.56.
-     `certbot renew` then works unattended with no other change.
-   - **Or** switch to the TLS-ALPN-01 challenge on port 443 with
-     [acme.sh](https://github.com/acmesh-official/acme.sh): issue with
-     `--alpn`, with a pre-hook that stops httpd and a post-hook that starts
-     it (about 10 to 20 seconds of downtime per renewal). Use
-     `acme.sh --install-cert` to write the certificate and key to
-     `/etc/httpd/certs/carl.cs.unh.edu/`, point `SSLCertificateFile` and
-     `SSLCertificateKeyFile` in both `httpd-le-ssl.conf` and
-     `conf.d/ssl.conf` there, reload httpd, then remove the certbot
-     lineage (`certbot delete --cert-name carl.cs.unh.edu`) so its timer
-     stops trying.
+4. **Check the certificate** as described in
+   [TLS certificate](#tls-certificate). The `ServerName default.invalid`
+   line added to `conf.d/ssl.conf` in step 2 stays; renewals do not touch
+   it.
 
 ## Going back to WordPress
 
@@ -409,6 +384,80 @@ and `gh variable set SKIP_PUBLIC_CHECK --body true --repo
 AssistiveRoboticsUNH/Website` on your machine. WordPress answers again at
 once; its files and database were never touched. To stop the new site as
 well: `systemctl disable --now carl-deploy.timer carl-website`.
+
+---
+
+## TLS certificate
+
+The certificate for carl.cs.unh.edu comes from Let's Encrypt through
+[acme.sh](https://github.com/acmesh-official/acme.sh), not certbot. The
+campus firewall blocks inbound port 80, so the HTTP-01 challenge cannot
+work; acme.sh uses the TLS-ALPN-01 challenge on port 443 instead. This has
+been the setup since 2026-12-28. The current certificate (ECC, ec-256)
+expires on 2027-03-29.
+
+**Where things are** (all as root):
+
+- acme.sh is installed in `/root/.acme.sh`; its source clone is in
+  `/root/acme.sh-src`.
+- The certificate and key are installed to
+  `/etc/httpd/certs/carl.cs.unh.edu/fullchain.pem` and `privkey.pem`. Both
+  `/etc/httpd/conf/httpd-le-ssl.conf` and `/etc/httpd/conf.d/ssl.conf`
+  point `SSLCertificateFile` and `SSLCertificateKeyFile` there. After each
+  renewal acme.sh copies the new files there and runs
+  `systemctl reload httpd`.
+- The old certbot lineage for carl.cs.unh.edu has been deleted, so nothing
+  under `/etc/letsencrypt/live/` or `/etc/letsencrypt/renewal/` is used for
+  this site.
+- `httpd-le-ssl.conf` still has
+  `Include /etc/letsencrypt/options-ssl-apache.conf`. Keep that file:
+  deleting the certbot lineage does not remove it. If certbot is ever
+  uninstalled, copy the file elsewhere or put its SSL options directly in
+  the virtual host first, or Apache will not start.
+
+**How it was issued:**
+
+```bash
+/root/.acme.sh/acme.sh --issue --alpn --force -d carl.cs.unh.edu \
+  --keylength ec-256 --server letsencrypt \
+  --pre-hook "systemctl stop httpd" --post-hook "systemctl start httpd"
+/root/.acme.sh/acme.sh --install-cert --ecc -d carl.cs.unh.edu \
+  --fullchain-file /etc/httpd/certs/carl.cs.unh.edu/fullchain.pem \
+  --key-file /etc/httpd/certs/carl.cs.unh.edu/privkey.pem \
+  --reloadcmd "systemctl reload httpd"
+```
+
+The TLS-ALPN-01 challenge needs port 443 to itself, so the hooks stop
+Apache before the challenge and start it again afterwards. The site is down
+for about 10 to 20 seconds on each renewal.
+
+**Renewal.** The systemd units `/etc/systemd/system/acme-renew.service`
+and `acme-renew.timer` run
+`/root/.acme.sh/acme.sh --cron --home /root/.acme.sh` once a day
+(`RandomizedDelaySec=1h`, `Persistent=true`). acme.sh renews when the
+CA's renewal window (ARI) opens; the first renewal should happen around
+2027-02-28. The hooks and install paths above are saved with the
+certificate, so renewals need no arguments.
+
+**Checking it:**
+
+```bash
+systemctl list-timers acme-renew.timer          # next run
+journalctl -u acme-renew -n 20                  # last runs
+/root/.acme.sh/acme.sh --list                   # certificate and renewal date
+openssl x509 -enddate -noout -in /etc/httpd/certs/carl.cs.unh.edu/fullchain.pem
+echo | openssl s_client -connect carl.cs.unh.edu:443 -servername carl.cs.unh.edu 2>/dev/null \
+  | openssl x509 -noout -enddate                # what Apache serves
+```
+
+**Forcing a renewal** (Apache stops for a few seconds):
+
+```bash
+/root/.acme.sh/acme.sh --renew -d carl.cs.unh.edu --ecc --force
+```
+
+If UNH IT ever opens inbound port 80, nothing needs to change: acme.sh
+keeps using port 443.
 
 ---
 
@@ -482,4 +531,4 @@ All agent output is in `journalctl -u carl-deploy`; the site's in
 | Health passes, public check fails | Apache does not proxy to port 3002 yet (keep `SKIP_PUBLIC_CHECK=true` until the switch), or `SITE_URL` is wrong. `tail /var/log/httpd/carl-website-error.log` |
 | Images fail but pages load | `shared/cache` is not owned by `carl-web` |
 | `ERR_TOO_MANY_REDIRECTS` after the switch | The `<VirtualHost _default_:443>` block in `conf.d/ssl.conf` has the redirect but no `ServerName`, so it takes the name carl.cs.unh.edu and redirects to itself. Add `ServerName default.invalid` as its first line, `apachectl configtest && systemctl reload httpd`, and check `httpd -S` (see [the switch](#first-deploy-and-the-switch-from-wordpress)) |
-| Certificate warning from Uptime | `certbot renew --dry-run`; check the ACME alias in the virtual host. A timeout on port 80 is the campus firewall (see step 4 of [the switch](#first-deploy-and-the-switch-from-wordpress)) |
+| Certificate warning from Uptime | Renewal has not run or failed: `journalctl -u acme-renew -n 50`, `systemctl list-timers acme-renew.timer`, `/root/.acme.sh/acme.sh --list`. Force one with `/root/.acme.sh/acme.sh --renew -d carl.cs.unh.edu --ecc --force`, and check that Apache came back (`systemctl status httpd`). See [TLS certificate](#tls-certificate) |
