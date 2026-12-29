@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { ProfileLinks } from "@/components/team/profile-links";
 import type { TeamMember } from "@/data/team";
+import { blurDataURL } from "@/lib/placeholder";
 import { cn } from "@/lib/utils";
 
 function initials(name: string) {
@@ -11,8 +12,11 @@ function initials(name: string) {
     .join("");
 }
 
-/** Portrait at a fixed ratio, or initials when no photo is on file. */
-export function Portrait({
+/**
+ * Portrait at a fixed ratio, or initials when no photo is on file. A blurred
+ * copy of the photo shows until it loads.
+ */
+export async function Portrait({
   member,
   sizes,
   preload,
@@ -23,6 +27,7 @@ export function Portrait({
   preload?: boolean;
   className?: string;
 }) {
+  const blur = member.image ? await blurDataURL(member.image) : undefined;
   return (
     <div className={cn("relative overflow-hidden rounded-lg bg-ink-900/[0.06]", className)}>
       {member.image ? (
@@ -32,6 +37,10 @@ export function Portrait({
           fill
           sizes={sizes}
           preload={preload}
+          placeholder={blur ? "blur" : "empty"}
+          blurDataURL={blur}
+          // Read by next/image to fit the blur; the classes set them on the photo.
+          style={{ objectFit: "cover", objectPosition: "top" }}
           className="object-cover object-top"
         />
       ) : (

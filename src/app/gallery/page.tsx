@@ -5,6 +5,7 @@ import { Container } from "@/components/layout/container";
 import { PageHeader } from "@/components/layout/page-header";
 import { JsonLd } from "@/components/shared/json-ld";
 import { getGalleryGroups } from "@/data/gallery";
+import { blurDataURL } from "@/lib/placeholder";
 import { breadcrumbNode, graph, imageGalleryNode } from "@/lib/structured-data";
 
 export const metadata: Metadata = pageMetadata({
@@ -14,8 +15,15 @@ export const metadata: Metadata = pageMetadata({
   path: "/gallery",
 });
 
-export default function GalleryPage() {
-  const groups = getGalleryGroups();
+export default async function GalleryPage() {
+  const groups = await Promise.all(
+    getGalleryGroups().map(async (group) => ({
+      ...group,
+      photos: await Promise.all(
+        group.photos.map(async (photo) => ({ ...photo, blur: await blurDataURL(photo.image) })),
+      ),
+    })),
+  );
   const photos = groups.flatMap((group) => group.photos);
 
   return (

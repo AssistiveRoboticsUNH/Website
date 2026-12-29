@@ -26,6 +26,9 @@
 #                         unchanged since the live release become hard links
 #   activate <commit>     switch current, restart, health-check on loopback;
 #                         on failure switch back to the previous release
+#
+# After a release goes live (deploy, activate or rollback) the image cache is
+# warmed: see warm_images.
 #   rollback [<commit>]   activate a release already on the server; with no
 #                         commit, the one live before the current one
 #   list                  releases on the server, newest activation first
@@ -163,6 +166,39 @@ ready_release() {
   ln -s "$shared/cache" "$dir/.next/cache"
 }
 
+# Requests, on loopback, every resized image that the pages in the sitemap
+# link to (all srcset candidates, as AVIF), so visitors get them from
+# shared/cache instead of waiting while the server makes them: a large AVIF
+# takes a few seconds to encode, a cached one a few milliseconds. Images
+# already in the cache answer at once, so after the first deploy only new or
+# changed sizes cost time. Pages are warmed in sitemap order (home first),
+# images in page order. Best effort: two requests at a time, stopped after
+# WARM_SECONDS, and nothing here can fail the deploy.
+readonly WARM_SECONDS=600
+warm_images() {
+  local base="http://127.0.0.1:$port" list path
+  list="$(mktemp)"
+  curl -fs --max-time 15 "$base/sitemap.xml" \
+    | grep -oE '<loc>[^<]+</loc>' \
+    | sed -E 's#</?loc>##g; s#^https?://[^/]+##; s#^$#/#' \
+    | grep -E '^/[A-Za-z0-9/_-]*$' \
+    | awk '!seen[$0]++' \
+    | while read -r path; do
+        curl -fs --max-time 30 "$base$path" | grep -oE '/_next/image\?url=[^" ,]+' || true
+      done \
+    | sed 's/&amp;/\&/g' \
+    | grep -E '^/_next/image\?url=%2F[A-Za-z0-9._%-]+&w=[0-9]+&q=[0-9]+$' \
+    | awk '!seen[$0]++' > "$list" || true
+  echo "Warming the image cache: $(wc -l < "$list" | tr -d ' ') resized images (at most ${WARM_SECONDS}s)"
+  local start=$SECONDS
+  timeout "$WARM_SECONDS" xargs -P 2 -I{} \
+    curl -s -o /dev/null --max-time 60 -H 'Accept: image/avif,image/webp,*/*' \
+      -w '%{http_code} %header{x-nextjs-cache}\n' "$base{}" < "$list" \
+    | sort | uniq -c | sed 's/^/  /' || true
+  echo "Image cache warmed in $((SECONDS - start))s (counts by status and cache result above)."
+  rm -f "$list"
+}
+
 # Keeps the KEEP_RELEASES most recently activated releases and the live
 # one. Everything else goes, including a staged release that never went live.
 prune() {
@@ -217,6 +253,7 @@ go_live() {
   echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $target" >> "$log"
   echo "Release $target is live."
   prune
+  warm_images || echo "Warming the image cache failed; images are made on first request instead." >&2
 }
 
 case "${1:-}" in

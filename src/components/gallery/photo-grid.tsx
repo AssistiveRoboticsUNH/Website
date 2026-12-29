@@ -20,8 +20,14 @@ const controlButton =
  * across at 4:3, a group's odd last photo across the full width. The first
  * group of each year carries a #year anchor. Opening a photo shows a
  * full-screen viewer over the whole gallery in display order: arrow keys,
- * swipe, a thumbnail strip, and a shareable #slug in the URL. The previous and
- * next photos are kept loaded so stepping through is instant.
+ * swipe, a thumbnail strip, and a shareable #slug in the URL.
+ *
+ * Loading order: the first photo is preloaded at high priority; the rest load
+ * as they near the screen (lazily, so they start after it), each showing a
+ * blurred copy of itself until it arrives. In the viewer the open photo loads
+ * first, at high priority, over the copy already shown in the grid (or the
+ * blur); only once it has arrived do its neighbours and the thumbnail strip
+ * load, so they never hold it up. After that, stepping through is instant.
  */
 export function PhotoGrid({ groups }: { groups: GalleryGroup[] }) {
   const photos = useMemo(() => groups.flatMap((group) => group.photos), [groups]);
@@ -37,6 +43,13 @@ export function PhotoGrid({ groups }: { groups: GalleryGroup[] }) {
   // Whether the viewer has written a #slug, so closing it only clears its own hash.
   const hashSet = useRef(false);
   const [index, setIndex] = useState<number | null>(null);
+  // Photos whose full-size viewer image has arrived, by slug.
+  const [loaded, setLoaded] = useState<ReadonlySet<string>>(() => new Set());
+  const markLoaded = useCallback(
+    (slug: string) =>
+      setLoaded((prev) => (prev.has(slug) ? prev : new Set(prev).add(slug))),
+    [],
+  );
 
   const count = photos.length;
   const wrap = useCallback((i: number) => (i + count) % count, [count]);
@@ -99,9 +112,18 @@ export function PhotoGrid({ groups }: { groups: GalleryGroup[] }) {
     if (Math.abs(dx) > SWIPE_THRESHOLD) step(dx < 0 ? 1 : -1);
   };
 
-  // The open photo plus its neighbours, stacked; only the open one is visible.
+  // The open photo plus, once it has loaded, its neighbours, stacked; only
+  // the open one is visible.
+  const current = index === null ? null : photos[index];
+  const currentReady = current !== null && loaded.has(current.slug);
   const layers =
-    index === null ? [] : [...new Set([wrap(index - 1), index, wrap(index + 1)])];
+    index === null
+      ? []
+      : currentReady
+        ? [...new Set([wrap(index - 1), index, wrap(index + 1)])]
+        : [index];
+  // Thumbnails wait for the first full-size photo, so they never slow it down.
+  const stripReady = loaded.size > 0;
 
   return (
     <>
@@ -161,6 +183,7 @@ export function PhotoGrid({ groups }: { groups: GalleryGroup[] }) {
                       <button
                         key={photo.slug}
                         type="button"
+                        data-photo={i}
                         onClick={() => open(i)}
                         aria-label={`View photo: ${photo.alt}`}
                         style={
@@ -178,8 +201,14 @@ export function PhotoGrid({ groups }: { groups: GalleryGroup[] }) {
                           src={photo.image}
                           alt={photo.alt}
                           fill
-                          sizes={`(min-width: 1376px) ${Math.round(share * 1280)}px, (min-width: 640px) ${Math.ceil(share * 100)}vw, ${wide ? 100 : 50}vw`}
+                          // Phones: the full width, or half of it less the gap, inside the 1.5rem gutters.
+                          sizes={`(min-width: 1376px) ${Math.round(share * 1280)}px, (min-width: 640px) ${Math.ceil(share * 100)}vw, ${wide ? "calc(100vw - 3rem)" : "calc(50vw - 1.75rem)"}`}
                           preload={i === 0}
+                          fetchPriority={i === 0 ? "high" : undefined}
+                          placeholder={photo.blur ? "blur" : "empty"}
+                          blurDataURL={photo.blur}
+                          // Read by next/image to fit the blur; the class sets it on the photo.
+                          style={{ objectFit: "cover" }}
                           className="object-cover transition-[transform,filter] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.03] group-hover:brightness-[1.04] motion-reduce:transition-none motion-reduce:group-hover:scale-100"
                         />
                       </button>
@@ -222,22 +251,54 @@ export function PhotoGrid({ groups }: { groups: GalleryGroup[] }) {
               onPointerUp={onPointerUp}
               onClick={(e) => e.target === e.currentTarget && close()}
             >
-              {layers.map((i) => (
-                <Image
-                  key={photos[i].slug}
-                  src={photos[i].image}
-                  alt={i === index ? photos[i].alt : ""}
-                  aria-hidden={i !== index}
-                  fill
-                  loading="eager"
-                  sizes="100vw"
-                  draggable={false}
-                  className={cn(
-                    "pointer-events-none object-contain p-2 transition-opacity duration-300 ease-out motion-reduce:transition-none sm:p-6",
-                    i === index ? "opacity-100" : "opacity-0",
-                  )}
-                />
-              ))}
+              {current && !currentReady && (
+                <>
+                  {/* The copy the grid already shows, else the blur, until the photo arrives. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    key={`placeholder-${current.slug}`}
+                    ref={(img) => {
+                      if (index !== null) showGridCopy(img, index);
+                    }}
+                    src={current.blur ?? TRANSPARENT}
+                    alt=""
+                    aria-hidden
+                    draggable={false}
+                    className="pointer-events-none absolute inset-0 h-full w-full object-contain p-2 blur-md sm:p-6"
+                  />
+                  <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 overflow-hidden">
+                    <span className="block h-full w-1/3 animate-[viewer-progress_1.1s_ease-in-out_infinite] bg-white/50 motion-reduce:w-full motion-reduce:animate-none motion-reduce:bg-white/20" />
+                  </span>
+                </>
+              )}
+
+              {layers.map((i) => {
+                const photo = photos[i];
+                const shown = i === index;
+                const ratio = (photo.width / photo.height).toFixed(4);
+                return (
+                  <Image
+                    key={photo.slug}
+                    src={photo.image}
+                    alt={shown ? photo.alt : ""}
+                    aria-hidden={!shown}
+                    fill
+                    loading="eager"
+                    fetchPriority={shown ? "high" : "low"}
+                    // The photo fits the area between the top bar and the strip
+                    // (about 10rem of the height), so it is often narrower than
+                    // the screen; this keeps the browser from fetching a wider file.
+                    sizes={`min(100vw, calc((100vh - 10rem) * ${ratio}))`}
+                    draggable={false}
+                    onLoad={() => markLoaded(photo.slug)}
+                    onError={() => markLoaded(photo.slug)}
+                    className={cn(
+                      "pointer-events-none object-contain p-2 transition-opacity duration-300 ease-out motion-reduce:transition-none sm:p-6",
+                      shown && loaded.has(photo.slug) ? "opacity-100" : "opacity-0",
+                    )}
+                  />
+                );
+              })}
 
               {count > 1 && (
                 <>
@@ -275,11 +336,13 @@ export function PhotoGrid({ groups }: { groups: GalleryGroup[] }) {
                     aria-label={`Show photo ${i + 1}`}
                     aria-current={i === index}
                     className={cn(
-                      "relative h-14 w-20 shrink-0 overflow-hidden rounded-md transition-opacity focus-visible:outline-white",
+                      "relative h-14 w-20 shrink-0 overflow-hidden rounded-md bg-white/10 transition-opacity focus-visible:outline-white",
                       i === index ? "opacity-100 ring-2 ring-white" : "opacity-45 hover:opacity-80",
                     )}
                   >
-                    <Image src={photo.image} alt="" fill sizes="5rem" className="object-cover" />
+                    {stripReady && (
+                      <Image src={photo.image} alt="" fill sizes="5rem" className="object-cover" />
+                    )}
                   </button>
                 ))}
               </div>
@@ -289,6 +352,23 @@ export function PhotoGrid({ groups }: { groups: GalleryGroup[] }) {
       </dialog>
     </>
   );
+}
+
+/** A 1x1 transparent GIF, for a photo without a blur. */
+const TRANSPARENT = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+
+/**
+ * Swaps the viewer's placeholder for the image the grid tile already shows,
+ * when that has loaded: it is in the browser's cache, so it appears at once,
+ * sharp, while the full-size file is on its way.
+ */
+function showGridCopy(placeholder: HTMLImageElement | null, index: number) {
+  if (!placeholder) return;
+  const tile = document.querySelector<HTMLImageElement>(`[data-photo="${index}"] img`);
+  if (tile?.complete && tile.naturalWidth > 0 && tile.currentSrc) {
+    placeholder.src = tile.currentSrc;
+    placeholder.classList.remove("blur-md");
+  }
 }
 
 function yearOf(date: string): string {

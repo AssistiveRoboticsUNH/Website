@@ -19,6 +19,7 @@ server.
 - [Going back to WordPress](#going-back-to-wordpress)
 - [TLS certificate](#tls-certificate)
 - [Branch protection](#branch-protection)
+- [Updating the server scripts](#updating-the-server-scripts)
 - [Rolling back](#rolling-back)
 - [Redeploying an older commit](#redeploying-an-older-commit)
 - [Uptime monitoring](#uptime-monitoring)
@@ -62,6 +63,15 @@ server.
    5. if either check fails, switches `current` back to the previous
       release and restarts; otherwise keeps the 5 most recently activated
       releases and deletes the rest.
+   6. warms the image cache: requests, on loopback, every resized image
+      (each `srcset` width, as AVIF) that the sitemap's pages link to, two
+      at a time, for at most 10 minutes. Without it the first visitor to
+      ask for a size waits while the server makes it (1 to 4 seconds for a
+      large AVIF, against about 0.2 s from the cache). Sizes already cached
+      answer at once, so this takes seconds on most deploys; a deploy that
+      changes many images, or the image sizes in `next.config.ts`, takes a
+      few minutes. It never fails the deploy. The counts it prints
+      (`200 HIT`, `200 MISS`) are in `journalctl -u carl-deploy`.
 
    Each run is handled once, and the agent only ever moves forward to a
    newer run; it never rolls back on its own. A failed deploy is retried by
@@ -475,6 +485,23 @@ not be required checks.
 
 ---
 
+## Updating the server scripts
+
+The server runs installed copies of `deploy/release.sh` and
+`deploy/deploy-agent.sh` from `/usr/local/libexec/carl-website/`, not the
+files in a release. After a merge that changes either script, copy them in
+again, as root, from the checkout made in
+[First-time server setup](#first-time-server-setup), step 1:
+
+```bash
+cd /root/carl-website-src && git pull
+install -o root -g root -m 755 deploy/release.sh deploy/deploy-agent.sh /usr/local/libexec/carl-website/
+```
+
+The next deploy uses them.
+
+---
+
 ## Rolling back
 
 On the server (campus network or VPN), as root or with sudo. It switches
@@ -530,5 +557,6 @@ All agent output is in `journalctl -u carl-deploy`; the site's in
 | Health check fails, previous release restored | `journalctl -u carl-website -n 50`. Common: a hardening line (see setup step 7); `PORT` in the unit differs from `APP_PORT`; Node major version changed |
 | Health passes, public check fails | Apache does not proxy to port 3002 yet (keep `SKIP_PUBLIC_CHECK=true` until the switch), or `SITE_URL` is wrong. `tail /var/log/httpd/carl-website-error.log` |
 | Images fail but pages load | `shared/cache` is not owned by `carl-web` |
+| A replaced photo still shows the old version | Resized copies are kept for up to a day (`minimumCacheTTL` in `next.config.ts`). Wait, or save the photo under a new name; to clear the cache at once: `rm -rf /srv/carl-website/shared/cache/images/*` as root, then rerun the warm-up with `sudo -u carl /usr/local/libexec/carl-website/release.sh activate "$(basename "$(readlink /srv/carl-website/current)")"` |
 | `ERR_TOO_MANY_REDIRECTS` after the switch | The `<VirtualHost _default_:443>` block in `conf.d/ssl.conf` has the redirect but no `ServerName`, so it takes the name carl.cs.unh.edu and redirects to itself. Add `ServerName default.invalid` as its first line, `apachectl configtest && systemctl reload httpd`, and check `httpd -S` (see [the switch](#first-deploy-and-the-switch-from-wordpress)) |
 | Certificate warning from Uptime | Renewal has not run or failed: `journalctl -u acme-renew -n 50`, `systemctl list-timers acme-renew.timer`, `/root/.acme.sh/acme.sh --list`. Force one with `/root/.acme.sh/acme.sh --renew -d carl.cs.unh.edu --ecc --force`, and check that Apache came back (`systemctl status httpd`). See [TLS certificate](#tls-certificate) |

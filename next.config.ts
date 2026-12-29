@@ -21,6 +21,18 @@ const nextConfig: NextConfig = {
     formats: ["image/avif", "image/webp"],
     // 90 is for figures with small text (diagram labels); photos use 75.
     qualities: [75, 90],
+    // Fewer widths than Next's defaults, so each photo has about 6 resized
+    // files instead of 10 to make and cache. Nothing on the site is shown
+    // wider than 2048 device pixels that has a larger source (the widest
+    // sources are 2400px), so 3840 is dropped.
+    deviceSizes: [640, 828, 1080, 1280, 1600, 2048],
+    imageSizes: [64, 128, 256, 384],
+    // How long browsers, and the server's own cache, keep a resized image
+    // before checking it again: 1 day (Next's default is 4 hours). An expired
+    // file is still served at once while the server remakes it, so this sets
+    // how soon a photo replaced under the same name shows up, not speed. The
+    // deploy warms this cache (deploy/release.sh).
+    minimumCacheTTL: 86400,
   },
 };
 

@@ -29,7 +29,7 @@ Which files to add, change or delete for each task. `<name>` is the file name
 | Paper accepted after preprint | Edit its `content/publications/` file: change `venue`, add `doi`. Optionally add a news item |
 | Remove a paper | Delete its `content/publications/` file and image; first fix any news item or research area that names it (see [Removing a paper](#removing-a-paper)) |
 | New member | Add `content/team/<first-last>.md` and `public/images/team/<first-last>.jpg`. Optionally add a news item |
-| Update a profile | Edit `content/team/<first-last>.md`; replace the photo under the same name |
+| Update a profile | Edit `content/team/<first-last>.md`; replace the photo under the same name (browsers and the server keep resized copies for up to a day, so the new photo can take that long to show everywhere; for an immediate change save it under a new name and update `image`) |
 | Member leaves | Edit `content/team/<first-last>.md`: set `group: alumni`, add `degree` and `now`. Optionally add a news item |
 | Remove a member entirely | Delete `content/team/<first-last>.md` and their photo (see [Removing a member](#removing-a-member)) |
 | New robot | Add `content/robots/<maker>-<model>.md` and `public/images/robots/<maker>-<model>.jpg` |

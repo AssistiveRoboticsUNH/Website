@@ -12,6 +12,8 @@ export type GalleryPhoto = {
   event: string;
   /** "YYYY", "YYYY-MM" or "YYYY-MM-DD", as written in the file. */
   date: string;
+  /** Tiny blurred copy shown while the photo loads; added by the page. */
+  blur?: string;
 };
 
 /** Photos that share an `event` and a `date`. */
