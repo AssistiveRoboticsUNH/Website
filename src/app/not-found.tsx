@@ -17,13 +17,12 @@ export default function NotFound() {
       <div className="py-section">
         <h1>Page not found</h1>
         <p className="measure mt-4 text-slate-600">
-          The link may point to a page from the previous version of this site.
-          Every paper from that site is listed on the Publications page.
+          This page doesn&apos;t exist or may have moved.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
-          <ButtonLink href="/">Home</ButtonLink>
+          <ButtonLink href="/">Go to the home page</ButtonLink>
           <ButtonLink href="/publications" variant="secondary">
-            Publications
+            Browse publications
           </ButtonLink>
         </div>
       </div>
